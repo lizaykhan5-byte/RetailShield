@@ -4,10 +4,9 @@ from django.utils import timezone
 
 
 class Company(models.Model):
-    """STEP 19: the company that owns all branches (one row)."""
     name = models.CharField(max_length=150)
     legal_name = models.CharField(max_length=200, blank=True)
-    registration_no = models.CharField(max_length=50, blank=True)  # e.g. SECP / NTN number
+    registration_no = models.CharField(max_length=50, blank=True)
     email = models.EmailField(blank=True)
     phone = models.CharField(max_length=30, blank=True)
     address = models.CharField(max_length=255, blank=True)
@@ -25,9 +24,9 @@ class Branch(models.Model):
     company = models.ForeignKey(Company, on_delete=models.PROTECT, null=True, blank=True, related_name="branches")
     name = models.CharField(max_length=100, unique=True)
     city = models.CharField(max_length=100)
-    address = models.CharField(max_length=255, blank=True)  # STEP 19
-    phone = models.CharField(max_length=30, blank=True)     # STEP 19
-    is_active = models.BooleanField(default=True)           # STEP 19: a closed branch can't log in or sell
+    address = models.CharField(max_length=255, blank=True)
+    phone = models.CharField(max_length=30, blank=True)
+    is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -35,11 +34,10 @@ class Branch(models.Model):
 
 
 class Profile(models.Model):
-    """Extra info for each user: their role and their branch."""
     SUPER_ADMIN = "super_admin"
     BRANCH_ADMIN = "branch_admin"
     STAFF = "staff"
-    CUSTOMER = "customer"  # STEP 19: online shop customers (no branch)
+    CUSTOMER = "customer"
     ROLE_CHOICES = [
         (SUPER_ADMIN, "Super Admin"),
         (BRANCH_ADMIN, "Branch Admin"),
@@ -49,7 +47,6 @@ class Profile(models.Model):
 
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profile")
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default=STAFF)
-    # Super Admin has no branch (sees all). Everyone else must have one.
     branch = models.ForeignKey(Branch, on_delete=models.PROTECT, null=True, blank=True, related_name="users")
 
     def __str__(self):
@@ -57,7 +54,6 @@ class Profile(models.Model):
 
 
 class Category(models.Model):
-    """STEP 19: product groups like "Dairy" or "Personal care", shared by all branches."""
     name = models.CharField(max_length=80, unique=True)
     description = models.CharField(max_length=255, blank=True)
 
@@ -72,14 +68,13 @@ class Category(models.Model):
 class Product(models.Model):
     branch = models.ForeignKey(Branch, on_delete=models.PROTECT, related_name="products")
     category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, blank=True,
-                                 related_name="products")  # STEP 19
+                                 related_name="products")
     name = models.CharField(max_length=150)
     sku = models.CharField(max_length=50)
-    description = models.TextField(blank=True)                              # STEP 19
-    image = models.FileField(upload_to="products/", blank=True)             # STEP 19 (checked in images.py)
-    is_active = models.BooleanField(default=True)                           # STEP 19: shown in the online shop
-    price = models.DecimalField(max_digits=10, decimal_places=2)  # sale price (what the customer pays)
-    # STEP 16: what the shop paid the supplier for one unit, used to work out profit
+    description = models.TextField(blank=True)
+    image = models.FileField(upload_to="products/", blank=True)
+    is_active = models.BooleanField(default=True)
+    price = models.DecimalField(max_digits=10, decimal_places=2)
     cost_price = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     stock = models.PositiveIntegerField(default=0)
     updated_at = models.DateTimeField(auto_now=True)
@@ -92,12 +87,11 @@ class Product(models.Model):
 
 
 class AuditLog(models.Model):
-    """Read-only record of every important action. Nobody may edit or delete it."""
     timestamp = models.DateTimeField(auto_now_add=True)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
-    username = models.CharField(max_length=150)  # kept even if the user is deleted
+    username = models.CharField(max_length=150)
     branch = models.ForeignKey(Branch, on_delete=models.SET_NULL, null=True, blank=True)
-    action = models.CharField(max_length=50)     # e.g. LOGIN_SUCCESS, PRODUCT_CREATE
+    action = models.CharField(max_length=50)
     details = models.TextField(blank=True)
     ip_address = models.GenericIPAddressField(null=True, blank=True)
 
@@ -105,7 +99,7 @@ class AuditLog(models.Model):
         ordering = ["-timestamp"]
 
     def save(self, *args, **kwargs):
-        if self.pk:  # an existing log is being changed
+        if self.pk:
             raise PermissionError("Audit logs are read-only.")
         super().save(*args, **kwargs)
 
@@ -117,7 +111,6 @@ class AuditLog(models.Model):
 
 
 class StockTransfer(models.Model):
-    """NEW MODULE: move stock from one branch to another."""
     PENDING = "pending"
     RECEIVED = "received"
     REJECTED = "rejected"
@@ -142,7 +135,6 @@ class StockTransfer(models.Model):
 
 
 class Supplier(models.Model):
-    """Suppliers are shared by all branches."""
     name = models.CharField(max_length=150, unique=True)
     phone = models.CharField(max_length=30, blank=True)
     email = models.EmailField(blank=True)
@@ -152,7 +144,6 @@ class Supplier(models.Model):
 
 
 class PurchaseOrder(models.Model):
-    """NEW MODULE: Procurement. A branch orders stock from a supplier."""
     DRAFT = "draft"
     APPROVED = "approved"
     RECEIVED = "received"
@@ -189,9 +180,6 @@ class PurchaseOrderItem(models.Model):
 
 
 class Sale(models.Model):
-    """NEW MODULE (Step 16): Sales. One row = one product sold at a branch's till.
-    The price and cost are COPIED from the product at the moment of sale, so later
-    price changes do not change old sales (and the browser cannot choose the price)."""
     branch = models.ForeignKey(Branch, on_delete=models.PROTECT, related_name="sales")
     product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="sales")
     quantity = models.PositiveIntegerField()
@@ -216,8 +204,6 @@ class Sale(models.Model):
 
 
 class Customer(models.Model):
-    """STEP 19: extra details of an online customer. Login, name, email and the
-    active/blocked switch live on the normal User; the role "customer" is on Profile."""
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="customer")
     phone = models.CharField(max_length=30, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -227,7 +213,6 @@ class Customer(models.Model):
 
 
 class Address(models.Model):
-    """STEP 19: a customer's delivery address."""
     customer = models.ForeignKey(Customer, on_delete=models.CASCADE, related_name="addresses")
     label = models.CharField(max_length=40, default="Home")
     line = models.CharField(max_length=255)
@@ -243,8 +228,6 @@ class Address(models.Model):
 
 
 class StockMovement(models.Model):
-    """STEP 19: inventory history. Every change of stock writes one row, so we can see
-    stock-in, stock-out and adjustments, and the balance after each change."""
     OPENING, ADJUSTMENT, SALE, TRANSFER_IN, TRANSFER_OUT, PURCHASE = (
         "opening", "adjustment", "sale", "transfer_in", "transfer_out", "purchase")
     ORDER, ORDER_CANCEL = "order", "order_cancel"
@@ -255,7 +238,7 @@ class StockMovement(models.Model):
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="movements")
     branch = models.ForeignKey(Branch, on_delete=models.PROTECT, related_name="stock_movements")
     kind = models.CharField(max_length=20, choices=KIND_CHOICES)
-    change = models.IntegerField()          # + is stock in, - is stock out
+    change = models.IntegerField()
     balance_after = models.PositiveIntegerField()
     note = models.CharField(max_length=255, blank=True)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
@@ -268,9 +251,7 @@ class StockMovement(models.Model):
         return f"{self.product} {self.change:+d} ({self.kind})"
 
 
-# ---------------- STEP 20: online shop ----------------
 class CartItem(models.Model):
-    """One product in a customer's shopping cart (kept on the server, so it is not lost)."""
     customer = models.ForeignKey(Customer, on_delete=models.CASCADE, related_name="cart_items")
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="+")
     quantity = models.PositiveIntegerField(default=1)
@@ -282,13 +263,11 @@ class CartItem(models.Model):
 
 
 class Order(models.Model):
-    """An online order. It is ASSIGNED to the branch that has the products, and that
-    branch's staff process it: pending -> confirmed -> packed -> shipped -> delivered."""
     PENDING, CONFIRMED, PACKED, SHIPPED, DELIVERED, CANCELLED = (
         "pending", "confirmed", "packed", "shipped", "delivered", "cancelled")
     STATUS_CHOICES = [(PENDING, "Pending"), (CONFIRMED, "Confirmed"), (PACKED, "Packed"),
                       (SHIPPED, "Shipped"), (DELIVERED, "Delivered"), (CANCELLED, "Cancelled")]
-    FLOW = [PENDING, CONFIRMED, PACKED, SHIPPED, DELIVERED]  # the order a status may move forward in
+    FLOW = [PENDING, CONFIRMED, PACKED, SHIPPED, DELIVERED]
     COD, CARD_DEMO, BANK = "cod", "card_demo", "bank_transfer"
     METHOD_CHOICES = [(COD, "Cash on delivery"), (CARD_DEMO, "Card (demo, no real card)"), (BANK, "Bank transfer")]
 
@@ -323,7 +302,7 @@ class Order(models.Model):
 class OrderItem(models.Model):
     order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="items")
     product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="order_items")
-    product_name = models.CharField(max_length=150)  # copied, so old orders keep the name
+    product_name = models.CharField(max_length=150)
     quantity = models.PositiveIntegerField()
     unit_price = models.DecimalField(max_digits=10, decimal_places=2)
     unit_cost = models.DecimalField(max_digits=10, decimal_places=2)
@@ -334,7 +313,6 @@ class OrderItem(models.Model):
 
 
 class Payment(models.Model):
-    """Payment and refund records (transaction history). No real card details are ever saved."""
     PAYMENT, REFUND = "payment", "refund"
     KIND_CHOICES = [(PAYMENT, "Payment"), (REFUND, "Refund")]
     PENDING, PAID, FAILED, REFUNDED = "pending", "paid", "failed", "refunded"
@@ -345,7 +323,7 @@ class Payment(models.Model):
     method = models.CharField(max_length=15, choices=Order.METHOD_CHOICES)
     amount = models.DecimalField(max_digits=12, decimal_places=2)
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=PENDING)
-    reference = models.CharField(max_length=40, unique=True)  # transaction id, e.g. TXN-3F9A12C0
+    reference = models.CharField(max_length=40, unique=True)
     note = models.CharField(max_length=255, blank=True)
     recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now, db_index=True)
@@ -357,9 +335,7 @@ class Payment(models.Model):
         return f"{self.reference} {self.kind} {self.amount} {self.status}"
 
 
-# ---------------- STEP 21: notifications and security center ----------------
 class Notification(models.Model):
-    """A message in the bell menu for ONE user (new order, low stock, transfer, backup, security alert...)."""
     ORDER, STOCK, TRANSFER, BACKUP, SECURITY, ACCOUNT = "order", "stock", "transfer", "backup", "security", "account"
     KIND_CHOICES = [(ORDER, "Order"), (STOCK, "Low stock"), (TRANSFER, "Transfer"), (BACKUP, "Backup"),
                     (SECURITY, "Security"), (ACCOUNT, "Account")]
@@ -367,7 +343,7 @@ class Notification(models.Model):
     kind = models.CharField(max_length=10, choices=KIND_CHOICES)
     title = models.CharField(max_length=120)
     message = models.CharField(max_length=255, blank=True)
-    link = models.CharField(max_length=80, blank=True)  # a page in the website, e.g. /orders
+    link = models.CharField(max_length=80, blank=True)
     is_read = models.BooleanField(default=False)
     created_at = models.DateTimeField(default=timezone.now, db_index=True)
 
@@ -376,18 +352,17 @@ class Notification(models.Model):
 
 
 class SecurityTest(models.Model):
-    """Security Testing module: one test that was run (by our self-check, the attack tool, or by hand)."""
     PASSED, FAILED, WARNING = "passed", "failed", "warning"
     RESULT_CHOICES = [(PASSED, "Passed (protected)"), (FAILED, "Failed (vulnerable)"), (WARNING, "Warning")]
     CATEGORY_CHOICES = [("config", "Configuration"), ("auth", "Login / passwords"), ("access", "Access control"),
                         ("injection", "SQL injection"), ("xss", "XSS"), ("data", "Data & backups"), ("other", "Other")]
-    run_id = models.CharField(max_length=20, db_index=True)  # tests run together share a run id
+    run_id = models.CharField(max_length=20, db_index=True)
     target = models.CharField(max_length=120, default="RetailShield (this server)")
     category = models.CharField(max_length=12, choices=CATEGORY_CHOICES, default="other")
     name = models.CharField(max_length=150)
     result = models.CharField(max_length=8, choices=RESULT_CHOICES)
-    evidence = models.TextField(blank=True)  # what we saw, e.g. "HTTP 403 returned"
-    source = models.CharField(max_length=20, default="self-check")  # self-check, attack tool, manual
+    evidence = models.TextField(blank=True)
+    source = models.CharField(max_length=20, default="self-check")
     tested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now, db_index=True)
 
@@ -396,7 +371,6 @@ class SecurityTest(models.Model):
 
 
 class Incident(models.Model):
-    """Security Monitoring & Recovery: a written record of a security incident and how it was handled."""
     LOW, MEDIUM, HIGH, CRITICAL = "low", "medium", "high", "critical"
     SEVERITY_CHOICES = [(LOW, "Low"), (MEDIUM, "Medium"), (HIGH, "High"), (CRITICAL, "Critical")]
     OPEN, INVESTIGATING, RESOLVED = "open", "investigating", "resolved"
@@ -405,8 +379,8 @@ class Incident(models.Model):
     severity = models.CharField(max_length=10, choices=SEVERITY_CHOICES, default=MEDIUM)
     status = models.CharField(max_length=15, choices=STATUS_CHOICES, default=OPEN)
     branch = models.ForeignKey(Branch, on_delete=models.SET_NULL, null=True, blank=True)
-    description = models.TextField()  # what happened
-    action_taken = models.TextField(blank=True)  # e.g. "Blocked the user, restored backup of 4 Dec"
+    description = models.TextField()
+    action_taken = models.TextField(blank=True)
     reported_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
                                     related_name="+")
     created_at = models.DateTimeField(default=timezone.now)

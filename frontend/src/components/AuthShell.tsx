@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { Icon, Logo } from "./ui";
 
-// The two-column frame used by Login, Forgot password and Reset password.
 export default function AuthShell({ children }: { children: ReactNode }) {
   return (
     <div className="auth">

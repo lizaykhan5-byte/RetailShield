@@ -25,9 +25,8 @@ def check_new_password(password, user):
 
 
 @api_view(["PATCH"])
-@permission_classes([permissions.IsAuthenticated])  # STEP 19: customers too
+@permission_classes([permissions.IsAuthenticated])
 def update_profile(request):
-    """Change my own name and email. Role and branch can only be changed by an admin."""
     data = ProfileSerializer(request.user, data=request.data, partial=True)
     data.is_valid(raise_exception=True)
     data.save()
@@ -36,18 +35,16 @@ def update_profile(request):
 
 
 @api_view(["POST"])
-@permission_classes([permissions.IsAuthenticated])  # STEP 19: customers too
+@permission_classes([permissions.IsAuthenticated])
 def change_password(request):
-    """Change my own password. The old password is required, so a stolen open session is not enough."""
     old = request.data.get("old_password") or ""
     new = request.data.get("new_password") or ""
     if not request.user.check_password(old):
         log_action(request, "PASSWORD_CHANGE_FAILED", "Old password was wrong")
         return Response({"detail": "Your current password is not correct."}, status=400)
     check_new_password(new, request.user)
-    request.user.set_password(new)  # saved as a hash
+    request.user.set_password(new)
     request.user.save()
-    # Log out every other device: delete old tokens and give this browser a new one
     Token.objects.filter(user=request.user).delete()
     token = Token.objects.create(user=request.user)
     log_action(request, "PASSWORD_CHANGE", "Password changed by the user")
@@ -55,7 +52,7 @@ def change_password(request):
 
 
 class PasswordResetThrottle(AnonRateThrottle):
-    scope = "password_reset"  # max 10 per hour from one IP (rate is in settings.py)
+    scope = "password_reset"
 
 
 @api_view(["POST"])
@@ -70,11 +67,10 @@ def password_reset_request(request):
     user = User.objects.filter(email__iexact=email, is_active=True).first()
     if user is None:
         log_action(request, "PASSWORD_RESET_REQUEST", f"No active account for {email[:100]}", username="anonymous")
-        return Response(answer)  # same answer, so nobody can test which emails exist
+        return Response(answer)
 
     uid = urlsafe_base64_encode(force_bytes(user.pk))
     token = default_token_generator.make_token(user)
-    # Short link with no "=" signs, so the email stays plain readable text (7bit)
     link = f"{settings.FRONTEND_URL}/reset/{uid}/{token}"
     minutes = settings.PASSWORD_RESET_TIMEOUT // 60
     send_mail(
@@ -115,7 +111,7 @@ def password_reset_confirm(request):
 
     check_new_password(new, user)
     user.set_password(new)
-    user.save()  # changing the password makes the link stop working (one-time use)
-    Token.objects.filter(user=user).delete()  # log out everywhere
+    user.save()
+    Token.objects.filter(user=user).delete()
     log_action(request, "PASSWORD_RESET_DONE", "Password set using the email link", user=user)
     return Response({"detail": "Your password has been changed. You can log in now."})

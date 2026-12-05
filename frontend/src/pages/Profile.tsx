@@ -3,7 +3,6 @@ import type { FormEvent } from "react";
 import { api, currentUser, roleLabel } from "../api";
 import { Icon, Messages, PageHeader, PasswordInput, PasswordStrength, initials } from "../components/ui";
 
-// STEP 15: every user can update their own name and email, and change their password.
 export default function Profile() {
   const [user, setUser] = useState(currentUser());
   const [form, setForm] = useState({ first_name: user.first_name ?? "", last_name: user.last_name ?? "", email: user.email ?? "" });
@@ -31,7 +30,7 @@ export default function Profile() {
     if (pw.new1 !== pw.new2) return setError("The two new passwords are not the same.");
     try {
       const res = await api("change-password/", { method: "POST", body: JSON.stringify({ old_password: pw.old, new_password: pw.new1 }) });
-      localStorage.setItem("token", res.token); // other devices are logged out; this one gets a new token
+      localStorage.setItem("token", res.token);
       setPw({ old: "", new1: "", new2: "" });
       setMessage("Password changed. You were logged out on every other device.");
     } catch (err) {

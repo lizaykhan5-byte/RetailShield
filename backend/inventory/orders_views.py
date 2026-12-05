@@ -10,7 +10,7 @@ from rest_framework.response import Response
 from .audit import log_action
 from .models import Order, Payment, Profile
 from .permissions import get_profile, is_super_admin
-from .notify import notify  # STEP 21
+from .notify import notify
 from .models import Notification
 from .shop_views import new_reference, order_data, restock_and_refund
 from .validators import no_html
@@ -29,7 +29,6 @@ def read_reason(request):
 
 
 def tell_customer(order, title, message=""):
-    """STEP 21: the customer sees order updates in their bell."""
     notify([order.customer.user], Notification.ORDER, title, message, "/my-orders")
 
 
@@ -41,7 +40,6 @@ def paid_and_refunded(order):
 
 
 class OrderViewSet(viewsets.ReadOnlyModelViewSet):
-    """GET /api/orders/  and  /api/orders/<id>/, plus the actions below."""
 
     def get_queryset(self):
         qs = Order.objects.select_related("branch", "customer__user", "handled_by").prefetch_related("items", "payments")
@@ -49,7 +47,7 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
         if params.get("status") in dict(Order.STATUS_CHOICES):
             qs = qs.filter(status=params["status"])
         search = params.get("search")
-        if search:  # sent as a parameter by the ORM: SQL injection does not work here
+        if search:
             number = search.upper().replace("ORD-", "")
             q = Q(customer__user__username__icontains=search) | Q(delivery_city__icontains=search)
             if number.isdigit():
@@ -59,7 +57,7 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
             if (params.get("branch") or "").isdigit():
                 qs = qs.filter(branch_id=int(params["branch"]))
             return qs
-        return qs.filter(branch_id=get_profile(self.request.user).branch_id)  # own branch only
+        return qs.filter(branch_id=get_profile(self.request.user).branch_id)
 
     def list(self, request, *args, **kwargs):
         return Response([order_data(o, staff=True) for o in self.get_queryset()[:500]])
@@ -68,26 +66,23 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
         return Response(order_data(self.get_object(), staff=True))
 
     def _locked(self):
-        """The order, locked for this transaction. get_object() already gives 404 for other branches."""
         order = self.get_object()
         return Order.objects.select_for_update().select_related("branch").get(pk=order.pk)
 
     @action(detail=True, methods=["post"])
     def status(self, request, pk=None):
-        """Move the order ONE step forward (staff and admins)."""
         with transaction.atomic():
             order = self._locked()
             if order.status not in Order.FLOW or order.status == Order.DELIVERED:
                 raise ValidationError({"detail": f"A {order.get_status_display().lower()} order can't be changed."})
             wanted = request.data.get("status")
             next_status = Order.FLOW[Order.FLOW.index(order.status) + 1]
-            if wanted != next_status:  # no skipping and no going back
+            if wanted != next_status:
                 raise ValidationError({"status": [f"The next step for this order is '{next_status}'."]})
             old = order.status
             order.status = next_status
             order.handled_by = request.user
             order.save()
-            # Cash on delivery: the money is collected when the order is delivered
             if next_status == Order.DELIVERED and order.payment_method == Order.COD:
                 order.payments.filter(kind=Payment.PAYMENT, status=Payment.PENDING).update(
                     status=Payment.PAID, recorded_by=request.user, note="Cash collected on delivery")
@@ -111,7 +106,6 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=True, methods=["post"])
     def payment(self, request, pk=None):
-        """Mark the money as received (e.g. bank transfer seen in the bank account). Staff and admins."""
         with transaction.atomic():
             order = self._locked()
             if order.status == Order.CANCELLED:
@@ -131,7 +125,6 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=True, methods=["post"])
     def refund(self, request, pk=None):
-        """Give money back (all or part), e.g. for a broken item. Admins only."""
         if not is_admin(request.user):
             raise PermissionDenied("Only an admin can refund.")
         reason = read_reason(request)
@@ -142,7 +135,7 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
         with transaction.atomic():
             order = self._locked()
             paid, refunded = paid_and_refunded(order)
-            if amount <= 0 or amount > paid - refunded:  # never more than was actually paid
+            if amount <= 0 or amount > paid - refunded:
                 raise ValidationError({"amount": [f"You can refund between Rs 0.01 and Rs {paid - refunded:,.2f}."]})
             refund = Payment.objects.create(order=order, kind=Payment.REFUND, method=order.payment_method,
                                             amount=amount, status=Payment.REFUNDED, reference=new_reference(),
@@ -154,7 +147,6 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
-    """GET /api/payments/ : the transaction history (payments and refunds), own branch only."""
 
     def get_queryset(self):
         qs = Payment.objects.select_related("order__branch", "order__customer__user", "recorded_by")

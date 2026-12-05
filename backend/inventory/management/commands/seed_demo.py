@@ -1,9 +1,3 @@
-"""STEP 14 (+15: emails): dummy data for the demo.  Run:  python manage.py seed_demo
-
-Creates 3 branches, an admin and a staff user for each, products, suppliers,
-one stock transfer and one purchase order. It is safe to run again: anything
-that already exists (same name or username) is left as it is, and existing
-passwords are NOT changed. All data is fake (dummy data only)."""
 from decimal import Decimal
 
 from django.contrib.auth.models import User
@@ -19,7 +13,6 @@ BRANCHES = [("RetailShield Lahore", "Lahore", "lahore"),
             ("RetailShield Karachi", "Karachi", "karachi"),
             ("RetailShield Islamabad", "Islamabad", "islamabad")]
 
-# (sku, name, price) and the stock each branch starts with
 PRODUCTS = [("RICE-5", "Basmati Rice 5kg", "1850"), ("ATTA-10", "Chakki Atta 10kg", "1450"),
             ("OIL-1", "Cooking Oil 1L", "620"), ("TEA-450", "Black Tea 450g", "980"),
             ("SUGAR-1", "Sugar 1kg", "160"), ("MILK-1", "UHT Milk 1L", "290")]
@@ -38,10 +31,10 @@ class Command(BaseCommand):
     def make_user(self, username, role, branch):
         user, created = User.objects.get_or_create(username=username)
         if not user.email and not User.objects.filter(email__iexact=f"{username}@retailshield.example").exists():
-            user.email = f"{username}@retailshield.example"  # STEP 15: dummy email for email login / reset
+            user.email = f"{username}@retailshield.example"
             user.save(update_fields=["email"])
         if created:
-            user.set_password(DEMO_PASSWORD)  # stored as a hash
+            user.set_password(DEMO_PASSWORD)
             user.save()
             Profile.objects.create(user=user, role=role, branch=branch)
             self.stdout.write(f"  user {username} ({role})")
@@ -54,7 +47,6 @@ class Command(BaseCommand):
 
         branches = {}
         for name, city, key in BRANCHES:
-            # Re-use a branch you already made, even if the capital letters differ ("RetailShield karachi")
             branch = Branch.objects.filter(name__iexact=name).first() or Branch.objects.create(name=name, city=city)
             branches[key] = branch
             self.make_user(f"{key}_admin", Profile.BRANCH_ADMIN, branch)
@@ -66,7 +58,6 @@ class Command(BaseCommand):
         for name, phone, email in SUPPLIERS:
             Supplier.objects.get_or_create(name=name, defaults={"phone": phone, "email": email})
 
-        # One example of each new module, so the pages are not empty in the demo
         lahore, karachi, islamabad = branches["lahore"], branches["karachi"], branches["islamabad"]
         if not StockTransfer.objects.exists():
             StockTransfer.objects.create(

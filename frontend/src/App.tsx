@@ -22,16 +22,15 @@ import Inventory from "./pages/Inventory";
 import Register from "./pages/Register";
 import Transfers from "./pages/Transfers";
 import Users from "./pages/Users";
-import Shop from "./pages/Shop";  // STEP 20
+import Shop from "./pages/Shop";
 import CartPage from "./pages/Cart";
 import MyOrders from "./pages/MyOrders";
 import Orders from "./pages/Orders";
 import Payments from "./pages/Payments";
-import Reports from "./pages/Reports";  // STEP 21
+import Reports from "./pages/Reports";
 import Security from "./pages/Security";
 import "./App.css";
 
-// Hides a page from roles that may not use it. (Only for convenience: the server checks again.)
 function Only({ roles, children }: { roles: string[]; children: ReactNode }) {
   return roles.includes(currentUser().role) ? children : <Navigate to="/dashboard" />;
 }

@@ -23,7 +23,6 @@ def bell(user):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def notifications_read(request):
-    """{"id": 5} marks one as read; {} marks all as read. Only your own (filter by user)."""
     mine = Notification.objects.filter(user=request.user, is_read=False)
     if str(request.data.get("id", "")).isdigit():
         mine = mine.filter(pk=int(request.data["id"]))

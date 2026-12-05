@@ -6,7 +6,7 @@ MAX_BYTES = 2 * 1024 * 1024
 SIGNATURES = {
     "jpg": [b"\xff\xd8\xff"],
     "png": [b"\x89PNG\r\n\x1a\n"],
-    "webp": [b"RIFF"],  # plus "WEBP" at byte 8, checked below
+    "webp": [b"RIFF"],
 }
 
 
@@ -21,6 +21,6 @@ def check_image(upload):
         if any(head.startswith(sig) for sig in signatures):
             if ext == "webp" and head[8:12] != b"WEBP":
                 continue
-            upload.name = f"{uuid.uuid4().hex}.{ext}"  # random name chosen by the server
+            upload.name = f"{uuid.uuid4().hex}.{ext}"
             return upload
     raise ValidationError({"image": ["Only real JPG, PNG or WEBP images are allowed."]})

@@ -59,7 +59,6 @@ export default function Sales() {
     setError("");
     setSaving(true);
     try {
-      // Only product and quantity are sent. The SERVER takes the price from the product.
       const sale: Sale = await api("sales/", { method: "POST", body: JSON.stringify({ product: Number(form.product), quantity: qty }) });
       setMessage(`Sold ${sale.quantity} x ${sale.product_name} for ${money(sale.total)}.`);
       setSelling(false);

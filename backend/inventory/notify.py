@@ -11,20 +11,18 @@ LOW_STOCK_LEVEL = 10
 
 
 def notify(users, kind, title, message="", link="", skip=None, dedupe_minutes=0):
-    """Create one notification for each user (users can be a list or a queryset)."""
     try:
         since = timezone.now() - timedelta(minutes=dedupe_minutes)
         rows = []
         for user in users:
             if user is None or not user.is_active or (skip is not None and user.pk == skip.pk):
                 continue
-            # The same unread alert again within a few minutes is not repeated (no "alert flood")
             if dedupe_minutes and Notification.objects.filter(user=user, title=title, is_read=False,
                                                               created_at__gte=since).exists():
                 continue
             rows.append(Notification(user=user, kind=kind, title=title[:120], message=message[:255], link=link))
         Notification.objects.bulk_create(rows)
-    except Exception:  # never let the bell break a sale, an order or a login
+    except Exception:
         log.exception("Notification failed")
 
 
@@ -37,7 +35,6 @@ def branch_team(branch_id, admins_only=False):
     return User.objects.filter(is_active=True, profile__branch_id=branch_id, profile__role__in=roles)
 
 
-# Audit-log actions that also raise a notification for the Super Admin
 SECURITY_ACTIONS = {"LOGIN_BLOCKED": "Account locked after failed logins",
                     "LOGIN_RATE_LIMITED": "Too many login requests from one IP",
                     "PASSWORD_RESET_FAILED": "Bad password-reset link used"}
@@ -48,7 +45,6 @@ BACKUP_ACTIONS = {"BACKUP_CREATE": "Backup completed", "BACKUP_FAILED": "Backup 
 
 
 def on_audit(action, details, username, ip, actor=None):
-    """Called for every audit-log row (see audit.py)."""
     if action in SECURITY_ACTIONS or action.endswith("_DENIED"):
         title = SECURITY_ACTIONS.get(action, "Access denied: " + action.replace("_DENIED", "").lower())
         notify(super_admins(), Notification.SECURITY, title, f"{username} from {ip}: {details}", "/security",
@@ -61,7 +57,6 @@ def on_audit(action, details, username, ip, actor=None):
 
 
 def low_stock(product, before):
-    """Warn the branch when a product drops below the low-stock level."""
     if before >= LOW_STOCK_LEVEL > product.stock:
         notify(branch_team(product.branch_id), Notification.STOCK, f"Low stock: {product.name}",
                f"Only {product.stock} left in {product.branch.name}. Order more or ask for a transfer.", "/products")

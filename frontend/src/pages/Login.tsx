@@ -21,7 +21,6 @@ export default function Login() {
     setError("");
     setLoading(true);
     try {
-      // Our own fetch (not api()), because a wrong password must show a message, not redirect
       const res = await fetch("/api/login/", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

@@ -5,16 +5,13 @@ export type Order = {
   payment_method: string; payment_method_label: string; delivery_address: string; delivery_city: string; phone: string;
   note: string; subtotal: string; delivery_fee: string; total: string; cancel_reason: string; created_at: string; updated_at: string;
   items: OrderItem[]; payments: OrderPayment[]; paid: string; refunded: string; payment_status: string;
-  // staff only
   customer_name?: string; customer_username?: string; customer_email?: string; handled_by?: string | null; cost?: string;
 };
 
-// The steps an order goes through, in order
 export const FLOW = ["pending", "confirmed", "packed", "shipped", "delivered"];
 export const STEP_LABEL: Record<string, string> = {
   pending: "Pending", confirmed: "Confirmed", packed: "Packed", shipped: "Shipped", delivered: "Delivered", cancelled: "Cancelled",
 };
-// What the staff button says for the NEXT step
 export const NEXT_ACTION: Record<string, string> = {
   confirmed: "Confirm order", packed: "Mark packed", shipped: "Mark shipped", delivered: "Mark delivered",
 };

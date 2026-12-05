@@ -28,14 +28,12 @@ def only_super_admin(request):
         raise PermissionDenied("Only Super Admin can open the Security Center.")
 
 
-# ---------------- monitoring ----------------
 @api_view(["GET"])
 def security_overview(request):
     only_super_admin(request)
     day_ago = timezone.now() - timedelta(hours=24)
     logs = AuditLog.objects.filter(timestamp__gte=day_ago)
     failed = logs.filter(action="LOGIN_FAILED")
-    # An IP with 5 or more failed logins in a day looks like password guessing
     ips = (failed.values("ip_address").annotate(n=Count("id"), users=Count("username", distinct=True))
            .filter(n__gte=5).order_by("-n")[:10])
     suspicious = []
@@ -73,9 +71,7 @@ def security_overview(request):
     })
 
 
-# ---------------- security testing ----------------
 class Check:
-    """Collects test results for one run."""
     def __init__(self, request):
         self.request, self.rows = request, []
         self.run_id = "RUN-" + timezone.localtime().strftime("%m%d-%H%M%S")
@@ -87,7 +83,6 @@ class Check:
 
 
 def live_client(user=None):
-    """A test browser INSIDE the server: it sends real requests to our own API."""
     client = APIClient(HTTP_HOST="127.0.0.1")
     if user is not None:
         client.force_authenticate(user)
@@ -99,7 +94,6 @@ def security_self_check(request):
     only_super_admin(request)
     c = Check(request)
 
-    # 1. Configuration
     c.add("config", "Debug mode is off", not settings.DEBUG, f"DEBUG = {settings.DEBUG}. "
           "True is fine on your laptop for the demo; set it to False on a real server.", warn=True)
     c.add("config", "Secret key is not the default one", not settings.SECRET_KEY.startswith("django-insecure"),
@@ -116,7 +110,6 @@ def security_self_check(request):
     c.add("auth", "Strong password rules", len(settings.AUTH_PASSWORD_VALIDATORS) >= 4,
           f"{len(settings.AUTH_PASSWORD_VALIDATORS)} password validators (length, common, numeric, similarity)")
 
-    # 2. Passwords are stored as hashes, never as plain text
     plain, algos = [], set()
     for username, pw in User.objects.values_list("username", "password"):
         try:
@@ -131,7 +124,6 @@ def security_self_check(request):
     c.add("auth", "Super Admin does not use the demo password", not weak,
           f"Using the demo password: {', '.join(weak)}" if weak else "No Super Admin uses the shared demo password.")
 
-    # 3. Live access-control tests (real requests to our own API)
     flag = SELF_CHECK.set(True)
     try:
         r = live_client().get("/api/products/")
@@ -151,7 +143,6 @@ def security_self_check(request):
                 r = live_client(staff).get(f"/api/products/{other.id}/")
                 c.add("access", "Branch isolation: other branch's product is hidden", r.status_code == 404,
                       f"GET /api/products/{other.id}/ ({other.branch.name}) as {staff.username} -> HTTP {r.status_code}")
-            # 4. SQL injection: the classic trick must not return all rows
             r = live_client(staff).get("/api/products/", {"search": "' OR '1'='1"})
             rows = r.json() if r.status_code == 200 else []
             rows = rows.get("results", rows) if isinstance(rows, dict) else rows
@@ -159,15 +150,13 @@ def security_self_check(request):
                   f"search=' OR '1'='1 -> HTTP {r.status_code}, {len(rows)} rows (0 means the text was treated as text)")
     finally:
         SELF_CHECK.reset(flag)
-    # 5. XSS: HTML in a product name is refused
     from .serializers import ProductSerializer
     s = ProductSerializer(data={"name": "<script>alert(1)</script>", "sku": "XSS-TEST", "price": "1", "stock": 1})
     c.add("xss", "XSS: HTML in a product name is refused", not s.is_valid() and "name" in s.errors,
           f"Server answer: {s.errors.get('name', ['accepted!'])[0]}")
 
-    # 6. Audit logs can't be changed, backups are recent and unchanged
     with connection.cursor() as cur:
-        if connection.vendor == "postgresql":  # cloud version
+        if connection.vendor == "postgresql":
             cur.execute("SELECT tgname FROM pg_trigger WHERE tgrelid = 'inventory_auditlog'::regclass AND NOT tgisinternal")
         else:
             cur.execute("SELECT name FROM sqlite_master WHERE type='trigger' AND tbl_name='inventory_auditlog'")
@@ -182,7 +171,7 @@ def security_self_check(request):
     c.add("data", "Audit logs can't be edited", blocked and len(triggers) >= 2,
           f"Triggers: {', '.join(triggers) or 'none'}; test UPDATE was {'blocked' if blocked else 'ALLOWED'}")
     backups = list_backups()
-    if not is_sqlite():  # cloud version: Neon makes the backups
+    if not is_sqlite():
         c.add("data", "Database backups (cloud)", True, CLOUD_MESSAGE)
     elif backups:
         newest = backups[0]
@@ -218,8 +207,6 @@ class SecurityTestSerializer(serializers.ModelSerializer):
 
 
 class SecurityTestViewSet(viewsets.ModelViewSet):
-    """GET: all test results (newest first). POST: record a manual test or an attack-tool result.
-    Results are evidence, so they can't be edited or deleted."""
     serializer_class = SecurityTestSerializer
     http_method_names = ["get", "post"]
 
@@ -236,7 +223,6 @@ class SecurityTestViewSet(viewsets.ModelViewSet):
         log_action(self.request, "SECURITY_TEST_RECORDED", f"{test.name}: {test.result}")
 
 
-# ---------------- incidents ----------------
 class IncidentSerializer(serializers.ModelSerializer):
     branch_name = serializers.CharField(source="branch.name", read_only=True, default="")
     reported_by_name = serializers.CharField(source="reported_by.username", read_only=True, default="")
@@ -254,7 +240,6 @@ class IncidentSerializer(serializers.ModelSerializer):
 
 
 class IncidentViewSet(viewsets.ModelViewSet):
-    """Incidents can be added and updated, but not deleted (they are part of the security record)."""
     serializer_class = IncidentSerializer
     http_method_names = ["get", "post", "patch"]
 

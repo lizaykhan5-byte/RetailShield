@@ -1,8 +1,3 @@
-"""Automatic daily backup.  Run:  python manage.py daily_backup
-
-Windows Task Scheduler runs this every hour (see daily_backup.bat). Only the FIRST run of
-each day makes a backup; later runs that day see it already exists and do nothing.
-So even if the laptop was off in the morning, the backup still happens once it is on."""
 from django.core.management.base import BaseCommand
 
 from inventory.backup import create_backup, daily_backup_exists_today
@@ -25,11 +20,11 @@ class Command(BaseCommand):
             on_audit("BACKUP_FAILED", f"Automatic daily backup failed: {e}", "system", "127.0.0.1")
             raise
         AuditLog.objects.create(
-            username="system",  # no person clicked this; the scheduler on this computer did
+            username="system",
             action="BACKUP_AUTO",
             details=f"Automatic daily backup {info['filename']} ({info['size_kb']} KB)",
             ip_address="127.0.0.1",
         )
-        from inventory.notify import on_audit  # STEP 21: tell the Super Admin
+        from inventory.notify import on_audit
         on_audit("BACKUP_CREATE", f"Automatic daily backup {info['filename']}", "system", "127.0.0.1")
         self.stdout.write(self.style.SUCCESS(f"Daily backup saved: {info['filename']}"))

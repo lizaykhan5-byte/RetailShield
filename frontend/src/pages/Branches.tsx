@@ -7,7 +7,6 @@ type Branch = { id: number; name: string; city: string; address: string; phone: 
 type Product = { branch: number; price: string; stock: number };
 type User = { branch: number | null; is_active: boolean };
 
-// Super Admin adds and renames branches. (The server checks the role again.)
 export default function Branches() {
   const [branches, setBranches] = useState<Branch[] | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
@@ -44,7 +43,6 @@ export default function Branches() {
     }
   }
 
-  // STEP 19: open or close a branch. Staff of a closed branch cannot log in, and it gets no transfers.
   async function toggle(b: Branch) {
     try {
       await api(`branches/${b.id}/`, { method: "PATCH", body: JSON.stringify({ is_active: !b.is_active }) });

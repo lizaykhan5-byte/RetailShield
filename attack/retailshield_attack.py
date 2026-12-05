@@ -1,31 +1,3 @@
-"""
-RetailShield Attack Tool (Step 16)  -  our group's "attacking system".
-
-WHAT IT DOES
-  It attacks OUR OWN RetailShield website, running on THIS computer, and writes down
-  what happened. It runs 4 attacks (and a 5th "damage" attack only when you ask):
-
-    1. Password guessing (brute force)       -> should be stopped by the 5-try lockout
-    2. SQL injection (login box + search box) -> should be stopped by Django's ORM
-    3. XSS (script code inside product names) -> should be stopped by our validators + CSP
-    4. Broken access control (cross-branch)   -> should be stopped by server-side role checks
-    5. Insider damage (--damage)              -> a stolen admin password changes stock;
-                                                 the defender finds it in the logs and restores a backup
-
-RULES (PECA 2016 and our teacher's rules)
-  * Only attack our own system (or the group we were assigned, with their permission),
-    on our own PC/VM, with DUMMY data.
-  * This tool refuses to run against any address that is not this computer (localhost).
-
-HOW TO RUN (Windows, backend must be running with:  python manage.py runserver)
-    cd C:\\Users\\hp\\RetailShield\\attack
-    python retailshield_attack.py              (attacks 1 to 4)
-    python retailshield_attack.py --only 2     (only attack 2)
-    python retailshield_attack.py --damage     (attack 5, for the "attack then restore" demo)
-
-It uses only Python's standard library, so there is nothing to install.
-At the end it saves a results file (attack_results_<date>_<time>.md) for the attacker report.
-"""
 import argparse
 import ipaddress
 import json
@@ -35,31 +7,22 @@ import urllib.request
 from datetime import datetime
 from urllib.parse import quote, urlparse
 
-# ---------------------------------------------------------------------------
-# Settings. Change these if your dummy users have other names or passwords.
-# ---------------------------------------------------------------------------
-DEMO_PASSWORD = "Demo@Shield2026"          # password made by "python manage.py seed_demo"
+DEMO_PASSWORD = "Demo@Shield2026"
 
-BRUTE_FORCE_VICTIM = "karachi_staff"        # attack 1 guesses this user's password
-ATTACKER_STAFF = "lahore_staff"             # attacks 2 and 4 log in as this normal staff user
-ATTACKER_ADMIN = "islamabad_admin"          # attacks 3 and 5 log in as this branch admin
-ATTACKER_CUSTOMER = "ali_raza"              # attack 6 (STEP 21): an online-shop customer
+BRUTE_FORCE_VICTIM = "karachi_staff"
+ATTACKER_STAFF = "lahore_staff"
+ATTACKER_ADMIN = "islamabad_admin"
+ATTACKER_CUSTOMER = "ali_raza"
 
-# A tiny "password list" like the ones real attackers use. The real password is
-# number 7, so the lockout (after 5 wrong tries) must stop us BEFORE we reach it.
 PASSWORD_LIST = ["123456", "password", "karachi123", "admin@123", "Pakistan@1",
                  "qwerty", DEMO_PASSWORD, "letmein"]
 
 SAFE_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
-results = []  # every test adds one row here; at the end we save them to a file
+results = []
 
 
-# ---------------------------------------------------------------------------
-# Small helpers
-# ---------------------------------------------------------------------------
 def call(base, method, path, data=None, token=None):
-    """Send one request to the API. Returns (status code, JSON answer, headers)."""
     body = json.dumps(data).encode() if data is not None else None
     req = urllib.request.Request(base + path, data=body, method=method)
     req.add_header("Content-Type", "application/json")
@@ -104,9 +67,6 @@ def heading(number, title):
     print("\n" + "=" * 70 + f"\nATTACK {number}: {title}\n" + "=" * 70)
 
 
-# ---------------------------------------------------------------------------
-# ATTACK 1: password guessing (brute force)
-# ---------------------------------------------------------------------------
 def attack_1_password_guessing(base):
     heading(1, f"Password guessing against '{BRUTE_FORCE_VICTIM}'")
     name = "1. Password guessing"
@@ -127,20 +87,15 @@ def attack_1_password_guessing(base):
     print(f"  (Super Admin can unlock '{BRUTE_FORCE_VICTIM}' on the Audit Logs page.)")
 
 
-# ---------------------------------------------------------------------------
-# ATTACK 2: SQL injection
-# ---------------------------------------------------------------------------
 def attack_2_sql_injection(base):
     heading(2, "SQL injection (login box and product search box)")
     name = "2. SQL injection"
 
-    # 2a. Classic login bypass: if the server glued our text into SQL, this would log us in.
     for payload in ["' OR '1'='1' --", "admin' --", "\" OR \"\"=\""]:
         status, answer, _ = call(base, "POST", "/api/login/", {"username": payload, "password": "anything"})
         record(name, f"Login bypass with username  {payload}", "400, not logged in",
                f"{status} {short(answer)}", blocked=status != 200)
 
-    # 2b. Search box: try to make the search return EVERY branch's products, or crash the database.
     token = login(base, ATTACKER_STAFF, DEMO_PASSWORD)
     if not token:
         return
@@ -160,22 +115,17 @@ def attack_2_sql_injection(base):
         record(name, f"Search  {payload}", "0 rows, own branch only",
                f"{status}, {len(rows)} rows, other-branch rows: {len(leaked)}", blocked=safe)
 
-    # The DROP TABLE try must not have deleted anything
     status, after, _ = call(base, "GET", "/api/products/", token=token)
     record(name, "Products table still there after DROP TABLE try", f"{len(own)} products",
            f"{status}, {len(after) if isinstance(after, list) else after} products", blocked=status == 200)
 
 
-# ---------------------------------------------------------------------------
-# ATTACK 3: XSS (cross-site scripting)
-# ---------------------------------------------------------------------------
 def attack_3_xss(base):
     heading(3, "XSS: saving script code that would run in other users' browsers")
     name = "3. XSS"
     token = login(base, ATTACKER_ADMIN, DEMO_PASSWORD)
     if not token:
         return
-    # Send our own branch id, so the ONLY problem with the request is the script code
     _, own, _ = call(base, "GET", "/api/products/", token=token)
     branch_id = own[0]["branch"] if own else None
     payloads = ["<script>alert('hacked')</script>",
@@ -191,21 +141,16 @@ def attack_3_xss(base):
     status, answer, _ = call(base, "PATCH", "/api/profile/", {"first_name": payloads[0]}, token=token)
     record(name, "Profile first name  <script>...", "400 refused", f"{status} {short(answer)}", blocked=status == 400)
 
-    # Second wall: even if a script got in, the browser is told to run only our own scripts.
     status, _, headers = call(base, "GET", "/api/me/", token=token)
     csp = headers.get("Content-Security-Policy", "")
     record(name, "Content-Security-Policy header is sent", "script-src 'self'",
            csp[:90] or "header missing", blocked="script-src 'self'" in csp)
 
 
-# ---------------------------------------------------------------------------
-# ATTACK 4: broken access control (cross-branch and role checks)
-# ---------------------------------------------------------------------------
 def attack_4_access_control(base):
     heading(4, f"Broken access control: staff user '{ATTACKER_STAFF}' tries to go outside their branch/role")
     name = "4. Access control"
 
-    # 4a. No login at all, or a fake token
     status, answer, _ = call(base, "GET", "/api/products/")
     record(name, "Read products with NO login", "401", f"{status} {short(answer)}", blocked=status == 401)
     status, answer, _ = call(base, "GET", "/api/products/", token="0" * 40)
@@ -218,8 +163,6 @@ def attack_4_access_control(base):
     own_ids = {p["id"] for p in own}
     own_branch = {p["branch_name"] for p in own}
 
-    # 4b. IDOR: guess product ids around our own ids (other branches' products are numbered
-    #     just before and after ours, so these are real products of another branch)
     first, last = min(own_ids, default=1), max(own_ids, default=1)
     guesses = range(max(1, first - 40), last + 41)
     other_branch_hits, other_ids = 0, []
@@ -229,11 +172,10 @@ def attack_4_access_control(base):
             other_branch_hits += 1
         if status == 404 and product_id not in own_ids:
             other_ids.append(product_id)
-    other_ids.sort(key=lambda i: abs(i - last))  # the ids right next to ours first
+    other_ids.sort(key=lambda i: abs(i - last))
     record(name, f"Guess product ids {guesses.start}-{guesses.stop - 1} to read other branches", "0 other-branch products",
            f"{other_branch_hits} other-branch products readable", blocked=other_branch_hits == 0)
 
-    # 4c. Change / delete a product that is not ours
     if other_ids:
         target = other_ids[0]
         status, answer, _ = call(base, "PATCH", f"/api/products/{target}/", {"stock": 0}, token=token)
@@ -243,7 +185,6 @@ def attack_4_access_control(base):
         record(name, f"Delete product id {target} (not our branch)", "403/404", f"{status} {short(answer)}",
                blocked=status in (403, 404))
 
-    # 4d. Sales module (Step 16): sell another branch's product, and choose our own price
     if other_ids:
         status, answer, _ = call(base, "POST", "/api/sales/", {"product": other_ids[0], "quantity": 1}, token=token)
         record(name, f"Sell product id {other_ids[0]} of another branch", "400 refused",
@@ -256,7 +197,6 @@ def attack_4_access_control(base):
         record(name, f"Buy {cheap['name']} for Rs 1 (fake unit_price)", f"server uses real price Rs {cheap['price']}",
                f"{status}, charged Rs {got_price}", blocked=got_price == cheap["price"] or status == 400)
 
-    # 4e. Admin-only pages, called directly (skipping the website's hidden buttons)
     checks = [
         ("GET", "/api/users/", None, "List all users"),
         ("POST", "/api/users/", {"username": "hacker_admin", "password": "Hacker@12345",
@@ -275,9 +215,6 @@ def attack_4_access_control(base):
                blocked=status in (401, 403, 404))
 
 
-# ---------------------------------------------------------------------------
-# ATTACK 6 (STEP 21): a customer attacks the online shop
-# ---------------------------------------------------------------------------
 def attack_6_online_shop(base):
     heading(6, f"Online shop: customer '{ATTACKER_CUSTOMER}' tries other people's orders and fake prices")
     name = "6. Online shop"
@@ -285,14 +222,12 @@ def attack_6_online_shop(base):
     if not token:
         return
 
-    # 6a. A customer token on staff pages
     for path in ["/api/products/", "/api/users/", "/api/orders/", "/api/payments/", "/api/reports/sales/",
                  "/api/security/overview/"]:
         status, answer, _ = call(base, "GET", path, token=token)
         record(name, f"Customer opens staff API {path}", "403 forbidden", f"{status} {short(answer)}",
                blocked=status in (401, 403))
 
-    # 6b. IDOR: guess order numbers that belong to other customers
     _, mine, _ = call(base, "GET", "/api/my/orders/", token=token)
     own = {o["id"] for o in mine} if isinstance(mine, list) else set()
     leaked = []
@@ -309,7 +244,6 @@ def attack_6_online_shop(base):
         status, answer, _ = call(base, "POST", f"/api/my/orders/{other}/cancel/", {}, token=token)
         record(name, f"Cancel order id {other} (someone else's)", "404", f"{status} {short(answer)}", blocked=status == 404)
 
-    # 6c. Price tampering at checkout: send our own price and total
     _, branches, _ = call(base, "GET", "/api/shop/branches/", token=token)
     _, addresses, _ = call(base, "GET", "/api/my/addresses/", token=token)
     if not branches or not addresses:
@@ -327,12 +261,11 @@ def attack_6_online_shop(base):
         real = float(order["subtotal"]) == float(item["price"])
         record(name, f"Buy {item['name']} for Rs 1 (fake price and total)", f"server uses Rs {item['price']}",
                f"{status}, charged Rs {order['subtotal']} + delivery", blocked=real)
-        call(base, "POST", f"/api/my/orders/{order['id']}/cancel/", {}, token=token)  # tidy up: stock goes back
+        call(base, "POST", f"/api/my/orders/{order['id']}/cancel/", {}, token=token)
     else:
         record(name, f"Buy {item['name']} for Rs 1 (fake price and total)", "refused or real price",
                f"{status} {short(order)}", blocked=True)
 
-    # 6d. Strange quantities and someone else's address
     status, answer, _ = call(base, "POST", "/api/cart/", {"product": item["id"], "quantity": -5}, token=token)
     record(name, "Add quantity -5 (to get money back)", "400", f"{status} {short(answer)}", blocked=status == 400)
     status, answer, _ = call(base, "POST", "/api/cart/", {"product": item["id"], "quantity": 100000}, token=token)
@@ -346,9 +279,6 @@ def attack_6_online_shop(base):
     call(base, "DELETE", "/api/cart/", token=token)
 
 
-# ---------------------------------------------------------------------------
-# ATTACK 5: insider damage with a stolen password (for the "attack then restore" demo)
-# ---------------------------------------------------------------------------
 def attack_5_damage(base):
     heading(5, f"Insider damage: stolen password of '{ATTACKER_ADMIN}' sets all stock to 0")
     print("  This REALLY changes the (dummy) data. Make a backup first:")
@@ -376,7 +306,6 @@ def attack_5_damage(base):
     print(f"      and {ATTACKER_ADMIN} stays deactivated (a restore never brings back a blocked account).")
 
 
-# ---------------------------------------------------------------------------
 def save_results(base):
     stamp = datetime.now()
     path = f"attack_results_{stamp:%Y%m%d_%H%M%S}.md"
@@ -410,7 +339,7 @@ def main():
         try:
             private = ipaddress.ip_address(host).is_private
         except ValueError:
-            private = False  # a website name: never allowed
+            private = False
         if not (args.lab and private):
             sys.exit(f"Refused: {host} is not this computer. Only attack your OWN system (localhost),\n"
                      "or a VM in your own lab with --lab (private IP address only).")

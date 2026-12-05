@@ -27,7 +27,6 @@ export default function Shop() {
     Promise.all([api("shop/branches/"), api("my/addresses/").catch(() => [])]).then(([b, addresses]: [Branch[], { city: string; is_default: boolean }[]]) => {
       setBranches(b);
       if (!b.some((x) => x.id === branch) && b.length) {
-        // First visit: start with the branch in the same city as the customer's default address
         const city = (addresses.find((a) => a.is_default) ?? addresses[0])?.city?.toLowerCase();
         setBranch((b.find((x) => x.city.toLowerCase() === city) ?? b[0]).id);
       }
@@ -38,7 +37,7 @@ export default function Shop() {
 
   useEffect(() => {
     if (!branch) return;
-    try { localStorage.setItem("shopBranch", String(branch)); } catch { /* private window */ }
+    try { localStorage.setItem("shopBranch", String(branch)); } catch {  }
     const params = new URLSearchParams({ branch: String(branch) });
     if (category) params.set("category", String(category));
     if (search.trim()) params.set("search", search.trim());

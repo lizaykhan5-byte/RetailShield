@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
-/* ---------- Icons (simple line icons, no extra package needed) ---------- */
 const paths: Record<string, string> = {
   dashboard: "M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z",
   box: "M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8",
@@ -40,7 +39,7 @@ const paths: Record<string, string> = {
   truck: "M1 3h15v13H1zM16 8h4l3 3v5h-7M5.5 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM18.5 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
   ban: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM4.9 4.9l14.2 14.2",
   filter: "M22 3H2l8 9.5V19l4 2v-8.5z",
-  bell: "M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0",  // STEP 21
+  bell: "M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0",
   report: "M3 3v18h18M7 16v-5M12 16V8M17 16v-8",
   printer: "M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z",
 };
@@ -58,7 +57,6 @@ export function Logo() {
   return <div className="brand-logo"><Icon name="shieldCheck" size={20} /></div>;
 }
 
-/* ---------- Layout pieces ---------- */
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
   useEffect(() => {
     document.title = `${title} · RetailShield AI`;
@@ -98,7 +96,6 @@ export function Alert({ type, children, onClose }: { type: "success" | "error" |
   );
 }
 
-/** Shows a success or error message from a page. */
 export function Messages({ message, error, clear }: { message: string; error: string; clear: () => void }) {
   if (!message && !error) return null;
   return error ? <Alert type="error" onClose={clear}>{error}</Alert> : <Alert type="success" onClose={clear}>{message}</Alert>;
@@ -164,7 +161,6 @@ export function PasswordInput(props: { value: string; onChange: (v: string) => v
   );
 }
 
-/** A rough strength meter (the real rules are checked by Django on the server). */
 export function PasswordStrength({ password }: { password: string }) {
   let score = 0;
   if (password.length >= 8) score++;
@@ -180,7 +176,6 @@ export function PasswordStrength({ password }: { password: string }) {
   );
 }
 
-/* ---------- Pagination ---------- */
 export function usePaged<T>(rows: T[], size = 10) {
   const [page, setPage] = useState(1);
   const pages = Math.max(1, Math.ceil(rows.length / size));
@@ -204,7 +199,6 @@ export function Pager({ page, pages, setPage, total, size }: { page: number; pag
   );
 }
 
-/* ---------- Charts (pure SVG/CSS, no chart library needed) ---------- */
 export function BarList({ data, format }: { data: { label: string; value: number; sub?: string }[]; format: (v: number) => string }) {
   const max = Math.max(1, ...data.map((d) => d.value));
   return (
@@ -220,8 +214,6 @@ export function BarList({ data, format }: { data: { label: string; value: number
   );
 }
 
-// Two bars per label (a and b). STEP 16: names, number format and title can be set,
-// so the same chart shows logins (successful/failed) and money (revenue/profit).
 export function ColumnChart({ data, names = ["successful", "failed"], format = (v: number) => String(Math.round(v)), title = "Logins in the last 7 days" }: {
   data: { label: string; a: number; b: number }[]; names?: [string, string]; format?: (v: number) => string; title?: string;
 }) {

@@ -16,7 +16,6 @@ type Branch = { id: number; name: string };
 const emptyLine = { product: "", quantity: "", unit_cost: "" };
 const emptySupplier = { name: "", phone: "", email: "" };
 
-// NEW MODULE 2: Procurement. Draft -> Approved (branch admin) -> Received (stock goes up).
 export default function Procurement() {
   const user = currentUser();
   const isSuperAdmin = user.role === "super_admin";
@@ -48,7 +47,6 @@ export default function Procurement() {
     if (isSuperAdmin) api("branches/").then(setBranches).catch(() => {});
   }, []);
 
-  // Super Admin picks a branch first; only that branch's products can be ordered
   const branchProducts = isSuperAdmin ? products.filter((p) => String(p.branch) === branch) : products;
   const draftTotal = lines.reduce((sum, l) => sum + Number(l.quantity || 0) * Number(l.unit_cost || 0), 0);
 

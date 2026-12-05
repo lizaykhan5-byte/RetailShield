@@ -12,7 +12,7 @@ type Data = {
   stock_by_branch: { branch: string; units: number; value: number; items: number }[];
   low_stock_items: { id: number; name: string; sku: string; stock: number; branch: string }[];
   orders_by_status: Record<string, number>;
-  sales: {  // STEP 16
+  sales: {
     today: Totals; last_30_days: Totals;
     per_day: { day: string; revenue: number; profit: number }[];
     top_products: { name: string; revenue: number; units: number }[];
@@ -22,7 +22,7 @@ type Data = {
     failed_logins_24h: number; blocked_24h: number; denied_24h: number;
     logins_7d: { day: string; ok: number; failed: number }[];
   };
-  online: { pending: number; to_send: number; shipped: number; orders_30d: number; revenue_30d: number };  // STEP 21
+  online: { pending: number; to_send: number; shipped: number; orders_30d: number; revenue_30d: number };
   overview?: { branches: number; open_branches: number; staff_users: number; customers: number; orders: number };
   recent_activity?: { id: number; timestamp: string; username: string; action: string; details: string }[];
 };
@@ -55,7 +55,7 @@ export default function Dashboard() {
         <div className="card"><Loading rows={5} /></div>
       ) : (
         <>
-          {data.overview && (  /* STEP 21: Super Admin sees the whole company first */
+          {data.overview && (
             <div className="grid cols-4">
               <StatCard label="Branches" value={data.overview.branches} icon="building" tone="primary" hint={`${data.overview.open_branches} open`} />
               <StatCard label="Staff users" value={data.overview.staff_users} icon="users" tone="info" hint="admins, staff and cashiers" />
@@ -74,8 +74,7 @@ export default function Dashboard() {
               hint={`${data.cards.open_orders} open purchase orders`} />
           </div>
 
-          {/* STEP 16: sales and revenue */}
-          <div className="grid cols-4">  {/* STEP 21: online shop */}
+          <div className="grid cols-4">
             <StatCard label="New online orders" value={data.online.pending} icon="alert" tone={data.online.pending ? "warning" : "success"}
               hint={<Link to="/orders">Open Online Orders</Link>} />
             <StatCard label="To pack and send" value={data.online.to_send} icon="box" tone="info" />

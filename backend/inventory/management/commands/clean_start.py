@@ -1,18 +1,3 @@
-"""Clean start: keep branches and products, delete the dummy people and records.
-
-Run (backend folder, venv on):
-    python manage.py clean_start            (asks you to type CLEAN)
-    python manage.py clean_start --yes      (no question)
-
-KEPT:    Super Admin account(s), Company, branches, products (with their stock) and categories,
-         and all audit logs (they are locked and can't be deleted).
-DELETED: all other users and customers, sales, stock transfers, purchase orders, suppliers,
-         online orders, payments, carts, addresses, stock history, notifications,
-         incidents and security test results.
-Users that appear in the audit log can't be deleted (the log must keep pointing to the
-real person), so they are switched OFF (deactivated) instead.
-On the laptop (SQLite) a backup is made first, so you can undo it on the Backups page.
-"""
 from django.contrib.auth.models import User
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
@@ -63,7 +48,7 @@ class Command(BaseCommand):
                 else:
                     deleted.append(user.username)
                     user.delete()
-            Token.objects.all().delete()  # everyone logs in again
+            Token.objects.all().delete()
             AuditLog.objects.create(
                 username="system", action="CLEAN_START", ip_address="127.0.0.1",
                 details=f"Clean start: deleted {len(deleted)} users, deactivated {len(deactivated)}; "

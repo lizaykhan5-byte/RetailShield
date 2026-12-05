@@ -12,7 +12,6 @@ from .serializers import CategorySerializer, CompanySerializer
 
 @api_view(["GET", "PATCH"])
 def company(request):
-    """Everyone on the staff can read the company details. Only Super Admin can change them."""
     item = Company.objects.first() or Company.objects.create(name="RetailShield AI")
     if request.method == "PATCH":
         if not is_super_admin(request.user):
@@ -25,7 +24,6 @@ def company(request):
 
 
 class CategoryViewSet(viewsets.ModelViewSet):
-    """Categories are shared by all branches. Staff can read them; Super Admin manages them."""
     serializer_class = CategorySerializer
 
     def get_queryset(self):
@@ -48,13 +46,11 @@ class CategoryViewSet(viewsets.ModelViewSet):
         log_action(self.request, "CATEGORY_UPDATE", category.name)
 
     def perform_destroy(self, instance):
-        # Products in this category are kept; they just have no category afterwards
         log_action(self.request, "CATEGORY_DELETE", f"{instance.name} ({instance.products.count()} products uncategorised)")
         instance.delete()
 
 
 class StockMovementViewSet(viewsets.ReadOnlyModelViewSet):
-    """Inventory history: every stock-in and stock-out. Branch users see their branch only."""
 
     def get_queryset(self):
         qs = StockMovement.objects.select_related("product", "branch", "user")
@@ -70,7 +66,7 @@ class StockMovementViewSet(viewsets.ReadOnlyModelViewSet):
         return qs.filter(branch_id=get_profile(self.request.user).branch_id)
 
     def list(self, request, *args, **kwargs):
-        rows = self.get_queryset()[:500]  # newest 500 rows
+        rows = self.get_queryset()[:500]
         return Response([self.row(m) for m in rows])
 
     def retrieve(self, request, *args, **kwargs):

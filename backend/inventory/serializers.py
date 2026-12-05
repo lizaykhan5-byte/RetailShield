@@ -10,12 +10,11 @@ from .validators import no_html, safe_username
 class BranchSerializer(serializers.ModelSerializer):
     class Meta:
         model = Branch
-        fields = ["id", "name", "city", "address", "phone", "is_active"]  # STEP 19: address, phone, status
+        fields = ["id", "name", "city", "address", "phone", "is_active"]
         extra_kwargs = {"name": {"validators": [no_html]}, "city": {"validators": [no_html]},
                         "address": {"validators": [no_html]}, "phone": {"validators": [no_html]}}
 
     def validate_name(self, value):
-        # keep the "unique name" rule (setting validators above replaced it)
         others = Branch.objects.filter(name__iexact=value)
         if self.instance:
             others = others.exclude(pk=self.instance.pk)
@@ -26,13 +25,13 @@ class BranchSerializer(serializers.ModelSerializer):
 
 class ProductSerializer(serializers.ModelSerializer):
     branch_name = serializers.CharField(source="branch.name", read_only=True)
-    category_name = serializers.CharField(source="category.name", read_only=True, default="")  # STEP 19
-    image_url = serializers.SerializerMethodField()  # STEP 19
+    category_name = serializers.CharField(source="category.name", read_only=True, default="")
+    image_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Product
         fields = ["id", "branch", "branch_name", "category", "category_name", "name", "sku", "description",
-                  "image_url", "is_active", "price", "cost_price", "stock"]  # STEP 16: cost_price, STEP 19: more
+                  "image_url", "is_active", "price", "cost_price", "stock"]
         extra_kwargs = {"name": {"validators": [no_html]}, "sku": {"validators": [no_html]},
                         "description": {"validators": [no_html]}}
 
@@ -44,7 +43,7 @@ class ProductSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Price cannot be negative.")
         return value
 
-    def validate_cost_price(self, value):  # STEP 16
+    def validate_cost_price(self, value):
         if value < 0:
             raise serializers.ValidationError("Cost price cannot be negative.")
         return value
@@ -65,7 +64,6 @@ class StockTransferSerializer(serializers.ModelSerializer):
             "to_branch", "to_branch_name", "quantity", "status", "note",
             "requested_by_name", "handled_by_name", "created_at", "handled_at",
         ]
-        # The server fills these in; the browser can't set them
         read_only_fields = ["from_branch", "status", "requested_by_name", "handled_by_name", "created_at", "handled_at"]
         extra_kwargs = {"note": {"validators": [no_html]}}
 
@@ -134,10 +132,7 @@ class PurchaseOrderSerializer(serializers.ModelSerializer):
         return order
 
 
-# ---------- STEP 13: users ----------
-
 class UserSerializer(serializers.ModelSerializer):
-    """What the website SEES about a user. The password hash is never sent."""
     role = serializers.CharField(source="profile.role", read_only=True)
     branch = serializers.IntegerField(source="profile.branch_id", read_only=True, default=None)
     branch_name = serializers.CharField(source="profile.branch.name", read_only=True, default="All branches")
@@ -149,9 +144,8 @@ class UserSerializer(serializers.ModelSerializer):
 
 
 class CreateUserSerializer(serializers.Serializer):
-    """What the website SENDS to create a user. The view decides which roles and branches are allowed."""
     username = serializers.CharField(validators=[safe_username])
-    email = serializers.EmailField(required=False, allow_blank=True)  # STEP 15: for email login + password reset
+    email = serializers.EmailField(required=False, allow_blank=True)
     first_name = serializers.CharField(required=False, allow_blank=True, max_length=150, validators=[no_html])
     last_name = serializers.CharField(required=False, allow_blank=True, max_length=150, validators=[no_html])
     password = serializers.CharField(write_only=True)
@@ -167,7 +161,6 @@ class CreateUserSerializer(serializers.Serializer):
         return unique_email(value)
 
     def validate(self, data):
-        # Django's password rules: at least 8 characters, not too common, not only numbers
         validate_password(data["password"], User(username=data["username"]))
         return data
 
@@ -177,7 +170,6 @@ class PasswordSerializer(serializers.Serializer):
 
 
 def unique_email(value, user=None):
-    """STEP 15: one email = one account, so email login and password reset are never ambiguous."""
     if not value:
         return value
     others = User.objects.filter(email__iexact=value)
@@ -189,7 +181,6 @@ def unique_email(value, user=None):
 
 
 class ProfileSerializer(serializers.ModelSerializer):
-    """STEP 15: what a user may change about THEMSELVES (not their role or branch)."""
     class Meta:
         model = User
         fields = ["first_name", "last_name", "email"]
@@ -200,8 +191,6 @@ class ProfileSerializer(serializers.ModelSerializer):
 
 
 class SaleSerializer(serializers.ModelSerializer):
-    """STEP 16: the browser only sends product + quantity. Branch, price, cost, seller
-    and time are filled in by the SERVER, so nobody can sell at a fake price."""
     branch_name = serializers.CharField(source="branch.name", read_only=True)
     product_name = serializers.CharField(source="product.name", read_only=True)
     sku = serializers.CharField(source="product.sku", read_only=True)
@@ -223,7 +212,6 @@ class SaleSerializer(serializers.ModelSerializer):
         return value
 
 
-# ---------------- STEP 19 ----------------
 class CompanySerializer(serializers.ModelSerializer):
     class Meta:
         model = Company
@@ -251,7 +239,6 @@ class CategorySerializer(serializers.ModelSerializer):
 
 
 class RegisterSerializer(serializers.Serializer):
-    """Customer sign-up. The role is ALWAYS customer: the browser cannot choose it."""
     username = serializers.CharField(validators=[safe_username])
     email = serializers.EmailField()
     password = serializers.CharField(write_only=True)
@@ -271,7 +258,7 @@ class RegisterSerializer(serializers.Serializer):
     def validate(self, data):
         try:
             validate_password(data["password"], User(username=data["username"], email=data["email"]))
-        except Exception as e:  # Django's ValidationError
+        except Exception as e:
             raise serializers.ValidationError({"password": list(getattr(e, "messages", [str(e)]))})
         return data
 
@@ -284,7 +271,6 @@ class AddressSerializer(serializers.ModelSerializer):
 
 
 class CustomerAdminSerializer(serializers.ModelSerializer):
-    """What staff see about a customer."""
     username = serializers.CharField(source="user.username")
     email = serializers.EmailField(source="user.email")
     first_name = serializers.CharField(source="user.first_name")
@@ -292,7 +278,7 @@ class CustomerAdminSerializer(serializers.ModelSerializer):
     is_active = serializers.BooleanField(source="user.is_active")
     last_login = serializers.DateTimeField(source="user.last_login")
     addresses = AddressSerializer(many=True, read_only=True)
-    orders_count = serializers.SerializerMethodField()  # STEP 20
+    orders_count = serializers.SerializerMethodField()
     total_spent = serializers.SerializerMethodField()
 
     class Meta:
@@ -304,7 +290,7 @@ class CustomerAdminSerializer(serializers.ModelSerializer):
     def _orders(self, customer):
         orders = customer.orders.exclude(status="cancelled")
         request = self.context.get("request")
-        if request is not None:  # a Branch Admin only counts their own branch's orders
+        if request is not None:
             from .permissions import get_profile, is_super_admin
             if not is_super_admin(request.user):
                 orders = orders.filter(branch_id=get_profile(request.user).branch_id)

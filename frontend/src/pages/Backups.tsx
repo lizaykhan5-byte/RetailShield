@@ -54,7 +54,6 @@ export default function Backups() {
     setError("");
     try {
       await api("backups/restore/", { method: "POST", body: JSON.stringify({ filename: restoring.filename, confirm: confirmText }) });
-      // The data (and maybe your login token) changed, so log in again
       localStorage.removeItem("token");
       localStorage.removeItem("user");
       navigate("/login");

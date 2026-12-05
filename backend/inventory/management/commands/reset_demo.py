@@ -1,22 +1,3 @@
-"""STEP 16: wipe the old dummy data and load FRESH, realistic dummy data.
-
-Run (in the backend folder, venv on):
-    python manage.py reset_demo
-
-What it does, in order:
- 1. Makes a BACKUP first (Backups page, kind "manual"), so you can undo this with Restore.
- 2. Deletes all sales, purchase orders, stock transfers, products and suppliers.
- 3. Users: Super Admins (like AleezaMuqadas) are NOT touched. Old dummy users are deleted,
-    except users that appear in the audit log: those are DEACTIVATED instead, because audit
-    logs are locked and must keep pointing to the real person.
- 4. Makes 3 branches (Lahore, Karachi, Islamabad) with an admin, a staff user and a cashier.
- 5. Loads 24 real Pakistani grocery products with PKR cost and sale prices, 6 suppliers,
-    transfers, purchase orders, and 4 weeks of sales history so revenue charts look real.
- 6. Writes one DEMO_DATA_RESET row in the audit log. Old audit logs are all kept.
-
-All people, phone numbers and emails are made up (dummy data). Prices are typical shop
-prices in Pakistan (late 2026, approximate); change them on the Products page if you like.
-"""
 import random
 from datetime import datetime, time, timedelta
 from decimal import Decimal
@@ -28,7 +9,7 @@ from django.utils import timezone
 from rest_framework.authtoken.models import Token
 
 from inventory.backup import create_backup, is_sqlite
-from inventory.models import (Incident, Notification,  # STEP 21
+from inventory.models import (Incident, Notification,
                               Address, AuditLog, Branch, CartItem, Category, Company, Customer, Order, OrderItem,
                               Payment, Product, Profile, PurchaseOrder, PurchaseOrderItem, Sale, StockMovement,
                               StockTransfer, Supplier)
@@ -36,12 +17,10 @@ from inventory.models import (Incident, Notification,  # STEP 21
 DEMO_PASSWORD = "Demo@Shield2026"
 SALES_DAYS = 28
 
-# (name, city, key, sales per normal day)
 BRANCHES = [("RetailShield Lahore", "Lahore", "lahore", 38),
             ("RetailShield Karachi", "Karachi", "karachi", 46),
             ("RetailShield Islamabad", "Islamabad", "islamabad", 27)]
 
-# (username ending, role, first name, last name) - made-up people
 STAFF = {
     "lahore": [("admin", Profile.BRANCH_ADMIN, "Usman", "Tariq"), ("staff", Profile.STAFF, "Ayesha", "Khan"),
                ("cashier", Profile.STAFF, "Bilal", "Ahmed")],
@@ -51,7 +30,6 @@ STAFF = {
                   ("cashier", Profile.STAFF, "Zain", "Malik")],
 }
 
-# (sku, name, cost price, sale price, how popular 1-7)
 PRODUCTS = [
     ("RICE-BAS-5", "Guard Super Basmati Rice 5kg", "2550", "2799", 3),
     ("ATTA-10", "Sunridge Chakki Atta 10kg", "1180", "1290", 5),
@@ -79,7 +57,6 @@ PRODUCTS = [
     ("DIAPER-MFX-L", "Molfix Diapers Large (40)", "2350", "2599", 1),
 ]
 
-# STEP 19: categories, and which category each product (by SKU start) belongs to
 CATEGORIES = [("Grocery", "Rice, flour, sugar, oil, salt and spices"),
               ("Tea & Dairy", "Tea, milk and eggs"),
               ("Snacks & Drinks", "Biscuits, chips, noodles, soft drinks and water"),
@@ -97,7 +74,6 @@ BRANCH_DETAILS = {"lahore": ("12-B Main Boulevard, Gulberg III, Lahore", "042-35
                   "karachi": ("Plot 45, Shahrah-e-Faisal, Karachi", "021-34521234"),
                   "islamabad": ("Shop 7, Blue Area, Jinnah Avenue, Islamabad", "051-28761234")}
 
-# STEP 19: online shop customers (made-up people). Same password as the staff demo users.
 CUSTOMERS = [("ali_raza", "Ali", "Raza", "0300-1234567", "House 21, Street 4, Model Town", "Lahore"),
              ("fatima_noor", "Fatima", "Noor", "0321-2345678", "Flat 3B, Clifton Block 5", "Karachi"),
              ("hassan_khan", "Hassan", "Khan", "0333-3456789", "House 9, Street 12, F-10/2", "Islamabad"),
@@ -143,8 +119,8 @@ class Command(BaseCommand):
             suppliers = [Supplier.objects.create(name=n, phone=p, email=e) for n, p, e in SUPPLIERS]
             self.make_transfers_and_orders(branches, users, products, suppliers)
             sales = self.make_sales(branches, users, products, rnd)
-            online = self.make_online_orders(branches, users, products, rnd)  # STEP 20
-            self.make_incidents(branches)  # STEP 21
+            online = self.make_online_orders(branches, users, products, rnd)
+            self.make_incidents(branches)
             AuditLog.objects.create(
                 username="system", action="DEMO_DATA_RESET", ip_address="127.0.0.1",
                 details=(f"reset_demo: removed {removed}; loaded {len(PRODUCTS)} products x 3 branches, "
@@ -157,28 +133,24 @@ class Command(BaseCommand):
             self.stdout.write("   " + ", ".join(f"{key}_{end}" for end, *_ in STAFF[key]))
         self.stdout.write("   customers: " + ", ".join(c[0] for c in CUSTOMERS))
 
-    # ------------------------------------------------------------------
     def wipe(self):
         counts = {
-            # STEP 20: payments and orders first (they protect products and customers)
-            "notifications": Notification.objects.all().delete()[0],  # STEP 21
+            "notifications": Notification.objects.all().delete()[0],
             "payments": Payment.objects.all().delete()[0],
-            "online orders": Order.objects.all().delete()[0],  # order items go with them
+            "online orders": Order.objects.all().delete()[0],
             "cart items": CartItem.objects.all().delete()[0],
             "sales": Sale.objects.all().delete()[0],
-            "purchase orders": PurchaseOrder.objects.all().delete()[0],  # items go with them
+            "purchase orders": PurchaseOrder.objects.all().delete()[0],
             "transfers": StockTransfer.objects.all().delete()[0],
-            "products": Product.objects.all().delete()[0],  # their stock history goes with them
+            "products": Product.objects.all().delete()[0],
             "suppliers": Supplier.objects.all().delete()[0],
             "categories": Category.objects.all().delete()[0],
             "addresses": Address.objects.all().delete()[0],
         }
         deleted, deactivated = [], []
         for user in User.objects.exclude(profile__role=Profile.SUPER_ADMIN).exclude(is_superuser=True):
-            Token.objects.filter(user=user).delete()  # log them out everywhere
+            Token.objects.filter(user=user).delete()
             if AuditLog.objects.filter(user=user).exists():
-                # Locked audit logs point to this user, so we keep the account but switch it off.
-                # (Our demo users are switched on again below with fresh details.)
                 user.is_active = False
                 user.save(update_fields=["is_active"])
                 deactivated.append(user.username)
@@ -200,7 +172,7 @@ class Command(BaseCommand):
         for name, city, key, _ in BRANCHES:
             branch = Branch.objects.filter(name__iexact=name).first()
             if branch:
-                branch.name, branch.city = name, city  # tidy capital letters ("RetailShield karachi")
+                branch.name, branch.city = name, city
                 branch.save()
             else:
                 branch = Branch.objects.create(name=name, city=city)
@@ -209,7 +181,6 @@ class Command(BaseCommand):
             branch.company = Company.objects.first()
             branch.save()
             branches[key] = branch
-        # Other branches (for example a test branch you made) are left alone, now empty
         others = Branch.objects.exclude(id__in=[b.id for b in branches.values()])
         if others:
             self.stdout.write(f"   Kept other branches (now empty): {', '.join(b.name for b in others)}")
@@ -225,12 +196,12 @@ class Command(BaseCommand):
                 user.first_name, user.last_name = first, last
                 user.email = f"{username}@retailshield.example"
                 user.is_active = True
-                user.set_password(DEMO_PASSWORD)  # saved as a hash, never as plain text
+                user.set_password(DEMO_PASSWORD)
                 user.save()
                 Profile.objects.update_or_create(user=user, defaults={"role": role, "branch": branches[key]})
                 users[username] = user
         self.stdout.write(f"   Demo users ready: {len(users)}")
-        for username, first, last, phone, line, city in CUSTOMERS:  # STEP 19
+        for username, first, last, phone, line, city in CUSTOMERS:
             user = User.objects.filter(username=username).first() or User(username=username)
             user.first_name, user.last_name, user.email = first, last, f"{username}@customer.example"
             user.is_active = True
@@ -247,14 +218,14 @@ class Command(BaseCommand):
         categories = {name: Category.objects.create(name=name, description=text) for name, text in CATEGORIES}
         products = {}
         for key, branch in branches.items():
-            low = set(rnd.sample(range(len(PRODUCTS)), 2))  # 2 low-stock items per branch for the alerts
+            low = set(rnd.sample(range(len(PRODUCTS)), 2))
             for i, (sku, name, cost, price, popular) in enumerate(PRODUCTS):
                 stock = rnd.randint(2, 8) if i in low else rnd.randint(20, 60) + popular * rnd.randint(5, 15)
                 category = categories[CATEGORY_OF[sku.split("-")[0]]]
                 products[(key, sku)] = Product.objects.create(
                     branch=branch, sku=sku, name=name, cost_price=Decimal(cost), price=Decimal(price), stock=stock,
                     category=category, description=f"{name}. {category.description}.")
-        StockMovement.objects.bulk_create(  # STEP 19: the inventory history starts with this stock
+        StockMovement.objects.bulk_create(
             StockMovement(product=p, branch_id=p.branch_id, kind=StockMovement.OPENING, change=p.stock,
                           balance_after=p.stock, note="Demo data") for p in products.values())
         self.stdout.write(f"4. Products: {len(PRODUCTS)} in each branch (PKR cost and sale prices)")
@@ -296,7 +267,7 @@ class Command(BaseCommand):
             weights = [p[4] for p in PRODUCTS]
             for back in range(SALES_DAYS - 1, -1, -1):
                 day = today - timedelta(days=back)
-                busy = 1.35 if day.weekday() >= 5 else 1.0  # Saturday and Sunday are busier
+                busy = 1.35 if day.weekday() >= 5 else 1.0
                 for _ in range(int(per_day * busy * rnd.uniform(0.8, 1.2))):
                     sku, _, cost, price, popular = rnd.choices(PRODUCTS, weights=weights)[0]
                     when = timezone.make_aware(datetime.combine(day, time(rnd.randint(9, 21), rnd.randint(0, 59))), tz)
@@ -311,11 +282,9 @@ class Command(BaseCommand):
         self.stdout.write(f"6. Sales history: {len(rows)} sales over {SALES_DAYS} days, revenue Rs {revenue:,.0f}")
         return len(rows)
 
-    # STEP 20: a few online orders, so the Orders, Payments and My orders pages are not empty
     def make_online_orders(self, branches, users, products, rnd):
         from inventory.shop_views import delivery_fee, new_reference
         city_branch = {city: key for _, city, key, _ in BRANCHES}
-        # (days ago, status, payment method)
         plans = [(9, Order.DELIVERED, Order.COD), (6, Order.DELIVERED, Order.CARD_DEMO), (3, Order.SHIPPED, Order.BANK),
                  (2, Order.CANCELLED, Order.CARD_DEMO), (1, Order.CONFIRMED, Order.COD), (0, Order.PENDING, Order.COD)]
         skus = [p[0] for p in PRODUCTS]
@@ -339,7 +308,7 @@ class Command(BaseCommand):
                 for product, qty in picked:
                     OrderItem.objects.create(order=order, product=product, product_name=product.name, quantity=qty,
                                              unit_price=product.price, unit_cost=product.cost_price)
-                    if status != Order.CANCELLED:  # cancelled orders gave their stock back
+                    if status != Order.CANCELLED:
                         product.stock -= qty
                         product.save(update_fields=["stock"])
                         StockMovement.objects.create(product=product, branch=branch, kind=StockMovement.ORDER,
@@ -360,7 +329,6 @@ class Command(BaseCommand):
         self.stdout.write(f"7. Online orders: {count} from {len(CUSTOMERS)} demo customers, with payments")
         return count
 
-    # STEP 21: two example incidents for the Security Center (only if there are none yet)
     def make_incidents(self, branches):
         if Incident.objects.exists():
             return

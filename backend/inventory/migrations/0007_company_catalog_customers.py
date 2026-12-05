@@ -5,7 +5,6 @@ from django.db import migrations, models
 
 
 def create_company(apps, schema_editor):
-    """Make the one company row and link every existing branch to it."""
     Company = apps.get_model("inventory", "Company")
     Branch = apps.get_model("inventory", "Branch")
     company = Company.objects.first() or Company.objects.create(

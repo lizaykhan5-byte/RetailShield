@@ -3,12 +3,11 @@ import { NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-route
 import { api, currentUser, roleLabel } from "../api";
 import { applyTheme, getTheme } from "../theme";
 import { Icon, Logo, initials } from "./ui";
-import Bell from "./Bell";  // STEP 21
+import Bell from "./Bell";
 
 type Item = { to: string; label: string; icon: string; show: boolean };
 
-// STEP 19: the only pages a customer may open
-const CUSTOMER_PAGES = ["/account", "/profile", "/shop", "/cart", "/my-orders"];  // STEP 20: shop pages
+const CUSTOMER_PAGES = ["/account", "/profile", "/shop", "/cart", "/my-orders"];
 
 export default function Layout() {
   const navigate = useNavigate();
@@ -16,7 +15,7 @@ export default function Layout() {
   const [theme, setTheme] = useState(getTheme());
   const [navOpen, setNavOpen] = useState(false);
 
-  useEffect(() => setNavOpen(false), [location.pathname]); // close the mobile menu after a click
+  useEffect(() => setNavOpen(false), [location.pathname]);
 
   const token = localStorage.getItem("token");
   if (!token) return <Navigate to="/login" />;
@@ -26,15 +25,13 @@ export default function Layout() {
   const isAdmin = isSuper || user.role === "branch_admin";
   const isCustomer = user.role === "customer";
 
-  // STEP 19: customers only use the shop pages. (The server blocks staff APIs for them too.)
   if (isCustomer && !CUSTOMER_PAGES.some((p) => location.pathname.startsWith(p))) return <Navigate to="/account" />;
   if (!isCustomer && ["/account", "/shop", "/cart", "/my-orders"].some((p) => location.pathname.startsWith(p))) return <Navigate to="/dashboard" />;
 
-  // Menu items are only HIDDEN here for convenience. The server checks every request.
   const sections: { title: string; items: Item[] }[] = isCustomer ? [
     { title: "My shop", items: [
       { to: "/account", label: "My account", icon: "dashboard", show: true },
-      { to: "/shop", label: "Shop", icon: "box", show: true },  // STEP 20
+      { to: "/shop", label: "Shop", icon: "box", show: true },
       { to: "/cart", label: "Cart", icon: "cart", show: true },
       { to: "/my-orders", label: "My orders", icon: "truck", show: true },
     ] },
@@ -43,12 +40,12 @@ export default function Layout() {
     {
       title: "Operations",
       items: [
-        { to: "/sales", label: "Sales", icon: "trend", show: true },  // STEP 16
-        { to: "/orders", label: "Online Orders", icon: "truck", show: true },  // STEP 20
+        { to: "/sales", label: "Sales", icon: "trend", show: true },
+        { to: "/orders", label: "Online Orders", icon: "truck", show: true },
         { to: "/payments", label: "Payments", icon: "money", show: true },
-        { to: "/reports", label: "Reports", icon: "report", show: true },  // STEP 21
+        { to: "/reports", label: "Reports", icon: "report", show: true },
         { to: "/products", label: "Products & Stock", icon: "box", show: true },
-        { to: "/inventory", label: "Inventory History", icon: "refresh", show: true },  // STEP 19
+        { to: "/inventory", label: "Inventory History", icon: "refresh", show: true },
         { to: "/categories", label: "Categories", icon: "filter", show: true },
         { to: "/transfers", label: "Stock Transfers", icon: "transfer", show: true },
         { to: "/procurement", label: "Procurement", icon: "cart", show: true },
@@ -58,11 +55,11 @@ export default function Layout() {
       title: "Administration",
       items: [
         { to: "/users", label: "Users", icon: "users", show: isAdmin },
-        { to: "/customers", label: "Customers", icon: "user", show: isAdmin },  // STEP 19 (STEP 20: Branch Admin too)
+        { to: "/customers", label: "Customers", icon: "user", show: isAdmin },
         { to: "/company", label: "Company", icon: "building", show: isSuper },
         { to: "/branches", label: "Branches", icon: "building", show: isSuper },
-        { to: "/security", label: "Security Center", icon: "shield", show: isSuper },  // STEP 21
-        { to: "/audit-logs", label: "Audit Logs", icon: "log", show: isSuper },  // STEP 19: Super Admin only
+        { to: "/security", label: "Security Center", icon: "shield", show: isSuper },
+        { to: "/audit-logs", label: "Audit Logs", icon: "log", show: isSuper },
         { to: "/backups", label: "Backup & Restore", icon: "database", show: isSuper },
       ],
     },
@@ -75,7 +72,6 @@ export default function Layout() {
   }
 
   async function logout() {
-    // Tell the server to delete the token, then forget it in the browser
     await api("logout/", { method: "POST" }).catch(() => {});
     localStorage.removeItem("token");
     localStorage.removeItem("user");

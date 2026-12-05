@@ -12,8 +12,6 @@ type Branch = { id: number; name: string };
 
 const emptyForm = { username: "", email: "", first_name: "", last_name: "", password: "", role: "staff", branch: "" };
 
-// Super Admin adds Branch Admins and Staff to any branch.
-// Branch Admin adds Staff to their own branch only. The server enforces both rules.
 export default function Users() {
   const me = currentUser();
   const isSuperAdmin = me.role === "super_admin";

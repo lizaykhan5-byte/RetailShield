@@ -12,14 +12,14 @@ from .audit import log_action
 from .customer_views import my_customer
 from .models import Branch, CartItem, Category, Order, OrderItem, Payment, Product, StockMovement
 from .permissions import CustomerOnly
-from .notify import branch_team, notify  # STEP 21
+from .notify import branch_team, notify
 from .models import Notification
 from .stock import move_stock
 from .validators import no_html
 
 FREE_DELIVERY_FROM = Decimal("3000")
 DELIVERY_FEE = Decimal("150")
-MAX_QTY = 50  # per product per order
+MAX_QTY = 50
 
 
 def delivery_fee(subtotal):
@@ -31,7 +31,6 @@ def new_reference():
 
 
 class ShopProductSerializer(serializers.ModelSerializer):
-    """What a customer may see about a product (no cost price, no stock history)."""
     category_name = serializers.CharField(source="category.name", read_only=True, default="")
     image_url = serializers.SerializerMethodField()
     branch_name = serializers.CharField(source="branch.name", read_only=True)
@@ -46,14 +45,12 @@ class ShopProductSerializer(serializers.ModelSerializer):
 
 
 def shop_products():
-    """Products a customer may buy: shown in the shop, from an open branch."""
     return Product.objects.select_related("branch", "category").filter(is_active=True, branch__is_active=True)
 
 
 @api_view(["GET"])
 @permission_classes([CustomerOnly])
 def shop_branches(request):
-    # Only open branches that have something to sell online
     rows = Branch.objects.filter(is_active=True, products__is_active=True).distinct().order_by("name")
     return Response([{"id": b.id, "name": b.name, "city": b.city, "address": b.address, "phone": b.phone} for b in rows])
 
@@ -73,12 +70,11 @@ def shop_catalog(request):
     qs = shop_products().filter(branch_id=int(params["branch"])).order_by("name")
     if (params.get("category") or "").isdigit():
         qs = qs.filter(category_id=int(params["category"]))
-    if params.get("search"):  # sent as a parameter by the ORM: SQL injection does not work here
+    if params.get("search"):
         qs = qs.filter(Q(name__icontains=params["search"]) | Q(description__icontains=params["search"]))
     return Response(ShopProductSerializer(qs, many=True).data)
 
 
-# ---------------- cart ----------------
 def cart_summary(customer):
     items = list(customer.cart_items.select_related("product__branch", "product__category"))
     rows, subtotal = [], Decimal("0")
@@ -110,10 +106,10 @@ def read_quantity(value):
 @permission_classes([CustomerOnly])
 def cart(request):
     customer = my_customer(request)
-    if request.method == "DELETE":  # empty the cart
+    if request.method == "DELETE":
         customer.cart_items.all().delete()
         return Response(cart_summary(customer))
-    if request.method == "POST":  # add a product (or add more of it)
+    if request.method == "POST":
         product_id = request.data.get("product")
         product = shop_products().filter(pk=product_id).first() if str(product_id).isdigit() else None
         if product is None:
@@ -126,7 +122,7 @@ def cart(request):
         item = CartItem.objects.filter(customer=customer, product=product).first() \
             or CartItem(customer=customer, product=product, quantity=0)
         new_qty = min(item.quantity + qty, MAX_QTY)
-        if new_qty > product.stock:  # checked BEFORE anything is saved
+        if new_qty > product.stock:
             raise ValidationError({"quantity": [f"Only {product.stock} of {product.name} available."]})
         item.quantity = new_qty
         item.save()
@@ -138,7 +134,7 @@ def cart(request):
 def cart_item(request, item_id):
     customer = my_customer(request)
     item = customer.cart_items.select_related("product").filter(pk=item_id).first()
-    if item is None:  # not in YOUR cart
+    if item is None:
         raise NotFound("Not in your cart.")
     if request.method == "DELETE":
         item.delete()
@@ -151,7 +147,6 @@ def cart_item(request, item_id):
     return Response(cart_summary(customer))
 
 
-# ---------------- checkout and my orders ----------------
 def order_data(order, staff=False):
     data = {
         "id": order.id, "number": order.number, "status": order.status, "status_label": order.get_status_display(),
@@ -180,7 +175,6 @@ def order_data(order, staff=False):
 
 
 def restock_and_refund(request, order, reason):
-    """Cancel: put the items back in stock and refund what was paid. Call inside a transaction."""
     for item in order.items.all():
         product = Product.objects.select_for_update().get(pk=item.product_id)
         move_stock(product, item.quantity, StockMovement.ORDER_CANCEL, request.user, f"{order.number} cancelled")
@@ -214,7 +208,6 @@ def checkout(request):
         items = list(customer.cart_items.select_related("product"))
         if not items:
             raise ValidationError({"detail": "Your cart is empty."})
-        # Lock every product row, then check again: stock may have changed since it was added to the cart
         locked = {p.id: p for p in Product.objects.select_for_update().select_related("branch")
                   .filter(pk__in=[i.product_id for i in items])}
         branch_ids = {p.branch_id for p in locked.values()}
@@ -239,7 +232,6 @@ def checkout(request):
             OrderItem.objects.create(order=order, product=p, product_name=p.name, quantity=item.quantity,
                                      unit_price=p.price, unit_cost=p.cost_price)
             move_stock(p, -item.quantity, StockMovement.ORDER, request.user, f"{order.number}")
-        # Demo card: we pretend the bank said "approved". No card number is ever asked for or saved.
         paid_now = method == Order.CARD_DEMO
         Payment.objects.create(order=order, method=method, amount=order.total, reference=new_reference(),
                                status=Payment.PAID if paid_now else Payment.PENDING,
@@ -247,7 +239,7 @@ def checkout(request):
         customer.cart_items.all().delete()
     log_action(request, "ORDER_PLACED", f"{order.number}: Rs {order.total:,.2f}, {len(items)} products, {method}",
                branch=branch)
-    notify(branch_team(branch.id), Notification.ORDER, f"New online order {order.number}",  # STEP 21
+    notify(branch_team(branch.id), Notification.ORDER, f"New online order {order.number}",
            f"Rs {order.total:,.0f} from {request.user.username}, {order.delivery_city}", "/orders")
     return Response(order_data(order), status=201)
 
@@ -264,7 +256,7 @@ def my_orders(request):
 @permission_classes([CustomerOnly])
 def my_order(request, order_id):
     order = my_customer(request).orders.filter(pk=order_id).first()
-    if order is None:  # another customer's order: we say "not found"
+    if order is None:
         raise NotFound("Order not found.")
     return Response(order_data(order))
 

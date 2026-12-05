@@ -1,70 +1,53 @@
 # RetailShield AI
 
-**A secure multi-branch retail and inventory system.** Enterprise Systems semester project, BSIT F23.
+RetailShield AI is a multi-branch retail management system. It started as a single-shop inventory app and was turned into an enterprise system where several branches work on one shared database, each branch sees only its own data, and every important action is logged and can be recovered from a backup.
 
-Group **[No.]**: **[member names and roll numbers]**
+Enterprise Systems semester project, BSIT F23
+Group [No.]: [member names and roll numbers]
 
-RetailShield AI lets a retail chain run several branches (Lahore, Karachi, Islamabad) from one shared database. Each branch sees only its own data. The Super Admin sees everything. Every important action is logged, and the data can be backed up and restored.
+Live version: https://retailshield-ai.vercel.app
 
----
+## What the system does
 
-## Features
+**Branches and people**
+- The Super Admin creates branches and Branch Admins.
+- A Branch Admin creates staff for their own branch only.
+- Customers sign up on the website and shop online.
+- A user can never see or change another branch's data. This is checked on the server for every request.
 
-| Area | What it does |
-|---|---|
-| Branches and users | Super Admin adds branches and Branch Admins. Branch Admins add Staff for their own branch only. |
-| Products and stock | Cost price, sale price, margin, stock, low-stock alerts, search, filters, CSV export |
-| **Module 1: Stock Transfers** | Move stock from one branch to another (request, then receive or reject) |
-| **Module 2: Procurement** | Suppliers and purchase orders (draft, approved, received). Stock goes up on receive. |
-| **Module 3: Sales** | Record sales. Stock goes down. Revenue, profit, top products. |
-| **Module 4: Online shop** | Customer sign-up, shop with photos and categories, cart, checkout (cash on delivery, bank transfer, demo card), My orders |
-| **Module 5: Orders and payments** | Staff process online orders (pending, confirmed, packed, shipped, delivered), record payments, and admins cancel or refund. Payments page. |
-| Catalog and company | Categories, product photos and descriptions, company profile, branch address, phone and open/closed status |
-| Inventory history | Every stock change (sale, order, transfer, purchase, adjustment) with the balance after it |
-| Customers | Customer list, block or unblock, addresses, orders and money spent |
-| Reports | 11 reports (sales, products, inventory, orders, payments, transfers, branches, customers, users, logs, backups), CSV export and Print/PDF |
-| Notifications | Bell with new orders, low stock, transfers, backups, security alerts and order updates for customers |
-| Security Center | Monitoring (failed logins, locked accounts, suspicious IPs), a built-in security self-check with evidence, and incident records |
-| Dashboards | Super Admin (whole company), Branch Admin and Staff (own branch), Customer (My account) |
-| Accounts | Log in with username or email, password reset by email (30-minute one-time link), profile, change password |
-| Backup and restore | Backup Now, automatic daily backup in a separate folder, SHA-256 verify, safe restore |
-| Audit logs | Logins, changes, sales, backups and restores, with date, user, branch and IP. Read-only. |
-| Look | Modern design, dark mode, works on phones |
+**Business modules**
+- Products and stock: cost and sale price, stock levels, low-stock alerts, categories and photos.
+- Stock Transfers: one branch sends stock to another. Stock moves only when the receiving branch accepts it.
+- Procurement: suppliers and purchase orders. Stock goes up when an order is received.
+- Sales: cashiers record sales and stock goes down automatically.
+- Online shop: cart, checkout (cash on delivery, bank transfer or demo card) and order history for customers.
+- Orders and payments: staff move orders from pending to delivered. Admins can cancel or refund with a reason.
+- Reports: 11 reports with CSV export and print.
+- Notifications for new orders, low stock, transfers, backups and security alerts.
+
+**Security and recovery**
+- Hashed passwords, strong password rules, and a 15-minute lockout after 5 wrong passwords.
+- Role and branch checks on the server, so hiding a button is never the only protection.
+- Protection against SQL injection, XSS and price tampering.
+- An audit log of logins, changes, sales, backups and restores, with date, user, branch and IP address. Only the Super Admin can read it, and database triggers stop anyone from editing or deleting it.
+- Backup Now, an automatic daily backup in a separate folder, a SHA-256 check, and a safe restore.
+- A Security Center with failed-login monitoring, a built-in self-check and incident records.
 
 ## Technology
 
-* **Backend:** Python 3, Django 6.1, Django REST Framework (token login), SQLite
-* **Frontend:** React + TypeScript + Vite
-* **Security tool:** `attack/retailshield_attack.py` (Python standard library)
-
-## Security
-
-| Threat | Protection |
+| Part | Used |
 |---|---|
-| Stolen or guessed passwords | PBKDF2-SHA256 hashed passwords, strong password rules, lockout after 5 failed logins, 20 logins per minute per IP |
-| SQL injection | Django ORM parameterised queries only |
-| XSS | `<` and `>` refused in text fields, React escaping, Content-Security-Policy header |
-| Broken access control | Every request checks role and branch on the **server**; other branches' records return 404 |
-| Price tampering | The server sets every sale and order price from the product |
-| Customer becomes staff | Sign-up always gives the role "customer"; `StaffOnly` refuses a customer token on every staff API |
-| Reading other customers' orders | Orders, carts and addresses are filtered by the logged-in customer (other ids give 404) |
-| Malicious file upload | Product photos: JPG/PNG/WEBP only (magic bytes checked), 2 MB, random file name |
-| Data loss / ransomware | Daily and manual backups, SHA-256 check, prerestore safety copy |
-| Hiding tracks | Audit log is read-only in code **and** blocked by database triggers; a restore keeps newer log rows |
+| Backend | Python, Django 6.1, Django REST Framework (token login) |
+| Frontend | React, TypeScript, Vite |
+| Database | SQLite on the laptop, PostgreSQL (Neon) on the live website |
+| Hosting | Vercel |
+| Attack tool | Python standard library only |
 
-Attack results: 49 of 49 automated attacks blocked. See `reports/ATTACKER_REPORT.md` and `reports/DEFENDER_REPORT.md`.
+## Running it on Windows
 
----
+You need Python 3.12 or newer and Node.js 20 or newer.
 
-## Update an existing install (one time)
-
-If RetailShield is already on your computer: copy this folder's contents over `C:\Users\hp\RetailShield` (Replace), then run `python manage.py migrate` and `python manage.py reset_demo` in `backend`. Your own Super Admin, your logs and your backups are kept.
-
-## How to run (Windows)
-
-You need **Python 3.12+** and **Node.js 20+**.
-
-**1. Backend (terminal 1)**
+Backend (first terminal):
 
 ```
 cd RetailShield\backend
@@ -73,14 +56,10 @@ venv\Scripts\activate
 pip install -r requirements.txt
 python manage.py migrate
 python manage.py createsuperuser
-python manage.py reset_demo
 python manage.py runserver
 ```
 
-* `python manage.py createsuperuser` makes your Super Admin. Then give it the super_admin role in Django admin (`/admin`) if it has none.
-* `python manage.py reset_demo` loads the demo data. Type `RESET` when asked.
-
-**2. Frontend (terminal 2)**
+Frontend (second terminal):
 
 ```
 cd RetailShield\frontend
@@ -88,65 +67,59 @@ npm install
 npm run dev
 ```
 
-Then open **http://localhost:5173**.
+Then open http://localhost:5173 and log in with your Super Admin account.
 
-**3. Daily automatic backup (optional)**
+To fill the system with sample data, run `python manage.py reset_demo` in the backend folder. To clear everything except the Super Admin, branches and products, run `python manage.py clean_start`.
+
+Daily automatic backup (optional):
 
 ```
 schtasks /create /tn "RetailShield Daily Backup" /tr "C:\Users\hp\RetailShield\backend\daily_backup.bat" /sc hourly /f
 ```
 
-The task runs every hour, but only the first run each day makes a backup.
+The task runs every hour but only makes one backup per day.
 
-## Test logins (dummy data)
+## Test logins
 
-The password for all demo users is `Demo@Shield2026`.
+All test accounts use the password `Demo@Shield2026`. All data is dummy data.
 
-| Role | Username | Branch | Can do |
-|---|---|---|---|
-| Super Admin | *(your own account)* | All | Everything: branches, all users, backups, all logs |
-| Branch Admin | `lahore_admin` | RetailShield Lahore | Own branch: staff users, delete products, approve orders, logs |
-| Staff | `lahore_staff` | RetailShield Lahore | Own branch: products, sales, transfers, orders |
-| Staff (cashier) | `lahore_cashier` | RetailShield Lahore | Same as staff |
-| Branch Admin | `karachi_admin` | RetailShield Karachi | as above |
-| Staff | `karachi_staff`, `karachi_cashier` | RetailShield Karachi | as above |
-| Branch Admin | `islamabad_admin` | RetailShield Islamabad | as above |
-| Staff | `islamabad_staff`, `islamabad_cashier` | RetailShield Islamabad | as above |
-| Customer | `ali_raza`, `zara_sheikh` (Lahore), `fatima_noor`, `omar_farooq` (Karachi), `hassan_khan`, `maryam_iqbal` (Islamabad) | Online shop | Shop, cart, own orders and addresses only |
+| Role | Username | What they can do |
+|---|---|---|
+| Super Admin | (given separately) | Everything: branches, all users, backups, audit logs |
+| Branch Admin | `islamabad_admin` | Own branch: staff, products, approvals, orders |
+| Staff | `lahore_staff` | Own branch: products, sales, transfers, orders |
+| Staff | `karachi_staff` | Own branch: products, sales, transfers, orders |
+| Customer | `ali_raza` | Online shop, cart, own orders and addresses |
 
-You can also log in with an email, for example `lahore_admin@retailshield.example`. Password-reset emails are saved as files in `RetailShield\sent_emails\`.
+Users can also log in with their email address. On the laptop, password-reset emails are saved as files in `RetailShield\sent_emails`.
 
-## Run the attack tests
+## Attack tests
 
 ```
 cd RetailShield\attack
-python retailshield_attack.py            # 5 attacks, 49 tests
-python retailshield_attack.py --damage   # insider attack for the "attack then restore" demo
+python retailshield_attack.py
+python retailshield_attack.py --damage
 ```
 
-The tool only attacks `localhost`, or a private lab VM with `--lab`. Use it only on systems you are allowed to test (PECA 2016).
+The first command runs 49 tests in 5 attacks (password guessing, SQL injection, XSS, broken access control and the online shop). All 49 were blocked. The second command is an insider attack with a stolen admin password, used in the demo to show detection in the audit log and recovery from a backup.
 
-## Project structure
+The tool only runs against this computer, or a private lab machine with `--lab`. It must only be used on systems we are allowed to test (PECA 2016). Full results are in `reports/ATTACKER_REPORT.md` and `reports/DEFENDER_REPORT.md`.
+
+## Folder layout
 
 ```
 RetailShield/
-├── backend/            Django project "core" + app "inventory"
-│   ├── core/           settings.py, urls.py
-│   └── inventory/      models, views, serializers, sales, shop, orders, reports, security, backup, audit
-│       └── management/commands/   reset_demo, seed_demo, daily_backup
-├── frontend/src/       React pages (Dashboard, Sales, Orders, Shop, Reports, Security, Users, ...)
-├── attack/             retailshield_attack.py (attacking system)
-├── reports/            Project report, ER diagram, attacker and defender reports, screenshots
-└── backups/            Backups (created automatically, separate from the code)
+  backend/     Django project (core) and app (inventory)
+  frontend/    React website
+  attack/      attack tool
+  reports/     project report, ER diagram, attacker and defender reports
+  backups/     backup files (made by the system, kept apart from the code)
 ```
 
 ## Database
 
-One shared SQLite database. Every business table has a `branch_id`. See `reports/ER_DIAGRAM.png`.
+One shared database. Every business table is linked to a branch. The ER diagram is in `reports/ER_DIAGRAM.png`.
 
-Main tables: Company, Branch, User + Profile (role, branch), Customer + Address, Category, Product, StockMovement, Sale, StockTransfer, Supplier, PurchaseOrder + PurchaseOrderItem, CartItem, Order + OrderItem, Payment, Notification, AuditLog, SecurityTest, Incident.
+Main tables: Company, Branch, User and Profile (role and branch), Customer and Address, Category, Product, StockMovement, Sale, StockTransfer, Supplier, PurchaseOrder, CartItem, Order, Payment, Notification, AuditLog, SecurityTest and Incident.
 
-## Notes
-
-* All data in this project is **dummy data**.
-* On GitHub, `db.sqlite3`, `backups/` and `sent_emails/` are **not** uploaded (see `.gitignore`), because they can hold personal data. The submission zip includes the database, as the brief requires.
+The database file, backups and emails are not uploaded to GitHub because they can contain personal data. The submission zip includes the database, as the project brief requires.

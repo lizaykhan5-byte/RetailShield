@@ -1,8 +1,3 @@
-"""Cloud version: lock the audit log in PostgreSQL too.
-
-On the laptop (SQLite) the lock is made in apps.py, so this migration does nothing there.
-On PostgreSQL it adds two triggers: the DATABASE itself refuses to change or delete a log row.
-"""
 from django.db import migrations
 
 LOCK = """

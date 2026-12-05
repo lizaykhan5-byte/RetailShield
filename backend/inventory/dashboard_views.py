@@ -10,7 +10,7 @@ from rest_framework.response import Response
 from .models import AuditLog, Product, Profile, PurchaseOrder, Sale, StockTransfer
 from .permissions import get_profile
 
-LOW_STOCK_LEVEL = 10  # a product with less than this is "low stock"
+LOW_STOCK_LEVEL = 10
 
 
 @api_view(["GET"])
@@ -24,7 +24,7 @@ def dashboard(request):
     transfers = StockTransfer.objects.all()
     users = User.objects.filter(profile__isnull=False, is_active=True).exclude(profile__role=Profile.CUSTOMER)
     logs = AuditLog.objects.all()
-    sales = Sale.objects.all()  # STEP 16
+    sales = Sale.objects.all()
     if not is_super:
         b = profile.branch_id
         products = products.filter(branch_id=b)
@@ -64,7 +64,6 @@ def dashboard(request):
 
     data["sales"] = sales_summary(sales)
 
-    # STEP 21: online shop numbers for every staff dashboard (own branch only)
     from .models import Branch, Customer, Order
     online = Order.objects.all() if is_super else Order.objects.filter(branch_id=profile.branch_id)
     month = online.filter(created_at__gte=timezone.now() - timedelta(days=30)).exclude(status=Order.CANCELLED)
@@ -75,7 +74,6 @@ def dashboard(request):
         "orders_30d": month.count(),
         "revenue_30d": float(month.aggregate(v=Sum("total"))["v"] or 0),
     }
-    # STEP 21: Super Admin dashboard: the whole company at a glance
     if is_super:
         data["overview"] = {
             "branches": Branch.objects.count(),
@@ -86,7 +84,6 @@ def dashboard(request):
             "orders": Order.objects.count(),
         }
 
-    # Security numbers and recent activity come from the audit log, so (STEP 19) Super Admin only
     if is_super or (is_admin and settings.BRANCH_ADMIN_CAN_VIEW_LOGS):
         today = timezone.localdate()
         days = [today - timedelta(days=i) for i in range(6, -1, -1)]
@@ -113,7 +110,6 @@ def dashboard(request):
 
 
 def sales_summary(sales):
-    """STEP 16: revenue (money in) and profit (revenue minus cost) for the Dashboard."""
     revenue = ExpressionWrapper(F("quantity") * F("unit_price"), output_field=DecimalField(max_digits=14, decimal_places=2))
     profit = ExpressionWrapper(F("quantity") * (F("unit_price") - F("unit_cost")),
                                output_field=DecimalField(max_digits=14, decimal_places=2))

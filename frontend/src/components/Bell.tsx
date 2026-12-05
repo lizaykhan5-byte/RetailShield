@@ -23,7 +23,7 @@ export default function Bell() {
     return () => clearInterval(timer);
   }, [load]);
 
-  useEffect(() => {  // close when clicking outside
+  useEffect(() => {
     const onClick = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
     document.addEventListener("mousedown", onClick);
     return () => document.removeEventListener("mousedown", onClick);
@@ -37,7 +37,7 @@ export default function Bell() {
   function openNote(n: Note) {
     if (!n.is_read) read({ id: n.id });
     setOpen(false);
-    if (n.link.startsWith("/")) navigate(n.link);  // only links inside our own website
+    if (n.link.startsWith("/")) navigate(n.link);
   }
 
   return (

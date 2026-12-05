@@ -9,8 +9,6 @@ from django.db import connections
 
 from .models import AuditLog
 
-# Only names that WE create are accepted, e.g. retailshield_20261204_153000_manual.sqlite3
-# This blocks tricks like "../../core/settings.py" (path traversal).
 NAME_PATTERN = re.compile(r"retailshield_\d{8}_\d{6}_(manual|daily|prerestore)\.sqlite3")
 
 
@@ -19,7 +17,6 @@ class BackupError(Exception):
 
 
 def is_sqlite():
-    """Backups copy the SQLite file. The cloud version uses PostgreSQL instead."""
     return connections["default"].vendor == "sqlite"
 
 
@@ -47,7 +44,6 @@ def sha256_of(path):
 
 
 def create_backup(kind="manual"):
-    """Copy the live database into the backup folder and save its fingerprint."""
     if not is_sqlite():
         raise BackupError(CLOUD_MESSAGE)
     name = f"retailshield_{datetime.now():%Y%m%d_%H%M%S}_{kind}.sqlite3"
@@ -58,7 +54,7 @@ def create_backup(kind="manual"):
     source = sqlite3.connect(database_path())
     copy = sqlite3.connect(target)
     try:
-        source.backup(copy)  # SQLite's safe "online backup"
+        source.backup(copy)
     finally:
         copy.close()
         source.close()
@@ -69,7 +65,6 @@ def create_backup(kind="manual"):
 
 
 def find_backup(filename):
-    """Turn a file name from the browser into a safe path inside the backup folder."""
     if not NAME_PATTERN.fullmatch(filename or ""):
         raise BackupError("Invalid backup file name.")
     path = backup_dir() / filename
@@ -79,7 +74,6 @@ def find_backup(filename):
 
 
 def verify_backup(filename):
-    """True if the file still has the same SHA-256 fingerprint as when it was made."""
     path = find_backup(filename)
     saved = path.with_suffix(".sha256")
     if not saved.exists():
@@ -107,17 +101,14 @@ def daily_backup_exists_today():
 
 
 def restore_backup(filename):
-    """Put a backup back as the live database. Returns the name of the safety backup."""
     if not is_sqlite():
         raise BackupError(CLOUD_MESSAGE)
     path = find_backup(filename)
     if not verify_backup(filename):
         raise BackupError("Checksum does not match. This backup was changed or damaged, so it was NOT restored.")
 
-    # 1. Safety copy of the data as it is right now (so a restore can be undone)
     safety = create_backup("prerestore")
 
-    # 2. Close Django's open database connections, then copy the backup over the live database
     connections.close_all()
     live = sqlite3.connect(database_path())
     source = sqlite3.connect(path)
@@ -125,10 +116,6 @@ def restore_backup(filename):
         source.backup(live)
         source.close()
 
-        # 3. Bring back audit log rows that are newer than the backup.
-        #    They are copied from the safety copy, with the same id, time, user and IP.
-        #    If the user or branch did not exist yet in the old backup, we keep the
-        #    username text but leave the link empty (NULL).
         table = AuditLog._meta.db_table
         live.execute("ATTACH DATABASE ? AS current_data", [str(backup_dir() / safety["filename"])])
         live.execute(f"""
@@ -141,9 +128,6 @@ def restore_backup(filename):
             FROM current_data.{table}
             WHERE id NOT IN (SELECT id FROM {table})
         """)
-        # 4. STEP 16: passwords and "active" switches are NOT rolled back. They stay as they
-        #    are right now, so a restore cannot bring back a stolen password or switch a
-        #    blocked attacker's account on again. Everyone also has to log in again.
         live.execute("""
             UPDATE auth_user SET
                 password  = (SELECT c.password  FROM current_data.auth_user c WHERE c.id = auth_user.id),

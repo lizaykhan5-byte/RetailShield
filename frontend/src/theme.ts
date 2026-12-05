@@ -1,4 +1,3 @@
-// STEP 15: light / dark mode. The choice is remembered in this browser.
 export type Theme = "light" | "dark";
 
 export function getTheme(): Theme {

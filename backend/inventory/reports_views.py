@@ -15,7 +15,7 @@ from .models import (AuditLog, Branch, Customer, Order, Payment, Product, Profil
 from .permissions import get_profile
 
 D = DecimalField(max_digits=14, decimal_places=2)
-REPORTS = {  # name: (title, who may open it)
+REPORTS = {
     "sales": ("Sales report", "all"), "products": ("Product report", "all"), "inventory": ("Inventory report", "all"),
     "orders": ("Online order report", "all"), "payments": ("Payment report", "all"),
     "transfers": ("Transfer report", "all"), "branches": ("Branch report", "all"),
@@ -25,7 +25,7 @@ REPORTS = {  # name: (title, who may open it)
 
 
 def col(key, label, kind="text"):
-    return {"key": key, "label": label, "type": kind}  # kind: text, number, money, date
+    return {"key": key, "label": label, "type": kind}
 
 
 @api_view(["GET"])
@@ -51,7 +51,7 @@ def report(request, name):
     except ValueError:
         days = 30
     since = timezone.now() - timedelta(days=days)
-    branch = None if is_super else profile.branch_id  # None = every branch
+    branch = None if is_super else profile.branch_id
     columns, rows, summary = BUILDERS[name](branch, since)
     log_action(request, "REPORT_VIEW", f"{title}, last {days} days")
     return Response({"name": name, "title": title, "days": days,

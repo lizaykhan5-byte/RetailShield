@@ -15,13 +15,11 @@ type Movement = { id: number; created_at: string; kind_label: string; change: nu
 const LOW = 10;
 const emptyForm = { name: "", sku: "", price: "", cost_price: "", stock: "", branch: "", category: "", description: "", is_active: true };
 
-// STEP 16: profit margin = (sale price - cost) / sale price
 function margin(p: Product) {
   const price = Number(p.price);
   return price > 0 ? (((price - Number(p.cost_price)) / price) * 100).toFixed(1) : "0.0";
 }
 
-// STEP 19: small picture of the product (or its first letter when there is no photo)
 export function Thumb({ p, size = 40 }: { p: { name: string; image_url: string }; size?: number }) {
   return p.image_url
     ? <img className="thumb" src={p.image_url} alt="" width={size} height={size} />
@@ -100,7 +98,7 @@ export default function Products() {
       } else {
         const created: Product = await api("products/", { method: "POST", body: JSON.stringify(body) });
         setMessage(`${form.name} added. You can add a photo now.`);
-        setEditing(created); // stay open, so a photo can be added
+        setEditing(created);
       }
       load();
     } catch (err) {
@@ -110,7 +108,6 @@ export default function Products() {
     }
   }
 
-  // STEP 19: upload a photo (the server checks it is a real JPG/PNG/WEBP under 2 MB)
   async function uploadImage(file: File | undefined) {
     if (!file || !editing || editing === "new") return;
     setError("");

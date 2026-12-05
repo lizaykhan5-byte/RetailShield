@@ -27,7 +27,7 @@ def register(request):
     data.is_valid(raise_exception=True)
     v = data.validated_data
     with transaction.atomic():
-        user = User.objects.create_user(  # the password is saved as a hash
+        user = User.objects.create_user(
             username=v["username"], email=v["email"], password=v["password"],
             first_name=v["first_name"], last_name=v.get("last_name", ""))
         Profile.objects.create(user=user, role=Profile.CUSTOMER, branch=None)
@@ -46,7 +46,6 @@ def my_customer(request):
 @api_view(["GET", "PATCH"])
 @permission_classes([CustomerOnly])
 def my_profile(request):
-    """The customer's own details (name and email are changed on /api/profile/)."""
     customer = my_customer(request)
     if request.method == "PATCH":
         phone = str(request.data.get("phone", customer.phone)).strip()
@@ -60,14 +59,12 @@ def my_profile(request):
 @api_view(["GET"])
 @permission_classes([CustomerOnly])
 def my_activity(request):
-    """Customer account history: the customer's own recent logins and account changes."""
     rows = AuditLog.objects.filter(user=request.user).order_by("-timestamp")[:30]
     return Response([{"id": r.id, "timestamp": r.timestamp, "action": r.action, "ip_address": r.ip_address}
                      for r in rows])
 
 
 class AddressViewSet(viewsets.ModelViewSet):
-    """A customer's own addresses. Other customers' addresses give 404."""
     serializer_class = AddressSerializer
     permission_classes = [CustomerOnly]
 
@@ -99,9 +96,6 @@ class AddressViewSet(viewsets.ModelViewSet):
 
 
 class CustomerViewSet(viewsets.ReadOnlyModelViewSet):
-    """Staff view of customers.
-    Super Admin: every customer, and can block/unblock.
-    STEP 20: a Branch Admin sees (read only) the customers who ordered from THEIR branch."""
     serializer_class = CustomerAdminSerializer
 
     def get_queryset(self):
@@ -124,7 +118,7 @@ class CustomerViewSet(viewsets.ReadOnlyModelViewSet):
         customer.user.is_active = active
         customer.user.save(update_fields=["is_active"])
         if not active:
-            Token.objects.filter(user=customer.user).delete()  # logged out at once
+            Token.objects.filter(user=customer.user).delete()
         log_action(request, "CUSTOMER_ACTIVATE" if active else "CUSTOMER_DEACTIVATE", customer.user.username)
         return Response(self.get_serializer(customer).data)
 

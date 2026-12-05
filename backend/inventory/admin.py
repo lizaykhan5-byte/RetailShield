@@ -28,7 +28,6 @@ class AuditLogAdmin(admin.ModelAdmin):
     list_filter = ("action", "branch")
     search_fields = ("username", "details", "ip_address")
 
-    # Read-only, even for admins
     def has_add_permission(self, request):
         return False
 
@@ -63,7 +62,7 @@ class PurchaseOrderAdmin(admin.ModelAdmin):
     inlines = [PurchaseOrderItemInline]
 
 
-@admin.register(Sale)  # STEP 16: like a till receipt, a sale can be seen but not changed
+@admin.register(Sale)
 class SaleAdmin(admin.ModelAdmin):
     list_display = ("id", "created_at", "branch", "product", "quantity", "unit_price", "sold_by")
     list_filter = ("branch",)
@@ -76,7 +75,6 @@ class SaleAdmin(admin.ModelAdmin):
         return False
 
 
-# ---- STEP 19 ----
 admin.site.register(Company)
 admin.site.register(Category)
 
@@ -93,7 +91,7 @@ class CustomerAdmin(admin.ModelAdmin):
     inlines = [AddressInline]
 
 
-@admin.register(StockMovement)  # inventory history is a record: read-only here
+@admin.register(StockMovement)
 class StockMovementAdmin(admin.ModelAdmin):
     list_display = ("created_at", "branch", "product", "kind", "change", "balance_after", "user")
     list_filter = ("kind", "branch")
@@ -105,8 +103,7 @@ class StockMovementAdmin(admin.ModelAdmin):
         return False
 
 
-# ---- STEP 20 ----
-from .models import Order, OrderItem, Payment  # noqa: E402
+from .models import Order, OrderItem, Payment
 
 
 class OrderItemInline(admin.TabularInline):
@@ -126,7 +123,7 @@ class OrderAdmin(admin.ModelAdmin):
         return False
 
 
-@admin.register(Payment)  # payments are the transaction history: read-only here
+@admin.register(Payment)
 class PaymentAdmin(admin.ModelAdmin):
     list_display = ("reference", "order", "kind", "method", "amount", "status", "created_at")
     list_filter = ("kind", "status", "method")
@@ -141,13 +138,12 @@ class PaymentAdmin(admin.ModelAdmin):
         return False
 
 
-# ---- STEP 21 ----
-from .models import Incident, Notification, SecurityTest  # noqa: E402
+from .models import Incident, Notification, SecurityTest
 
 admin.site.register(Incident)
 
 
-@admin.register(SecurityTest)  # test results are evidence: read-only here
+@admin.register(SecurityTest)
 class SecurityTestAdmin(admin.ModelAdmin):
     list_display = ("created_at", "run_id", "category", "name", "result")
     list_filter = ("result", "category")

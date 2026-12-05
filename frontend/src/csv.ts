@@ -1,5 +1,3 @@
-// Security: a cell that starts with = + - @ could run as a formula in Excel
-// ("CSV injection"), so we put a ' in front of it.
 function safeCell(value: unknown) {
   let text = value === null || value === undefined ? "" : String(value);
   if (/^[=+\-@\t\r]/.test(text)) text = "'" + text;

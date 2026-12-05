@@ -14,7 +14,6 @@ type Branch = { id: number; name: string };
 
 const emptyForm = { product: "", to_branch: "", quantity: "", note: "" };
 
-// NEW MODULE 1: Stock Transfers. Request -> the receiving branch admin receives or rejects.
 export default function Transfers() {
   const user = currentUser();
   const isSuperAdmin = user.role === "super_admin";

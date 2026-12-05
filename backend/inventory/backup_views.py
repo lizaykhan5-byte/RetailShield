@@ -10,7 +10,6 @@ from .permissions import is_super_admin
 
 
 def only_super_admin(request, what):
-    """Server-side role check. A hidden button in React is not security; this is."""
     if not is_super_admin(request.user):
         log_action(request, "BACKUP_DENIED", f"Tried to {what} without permission")
         raise PermissionDenied("Only Super Admin can manage backups.")
@@ -50,7 +49,6 @@ def backup_verify(request):
 def backup_restore(request):
     only_super_admin(request, "restore a backup")
     filename = request.data.get("filename", "")
-    # The admin must type the file name again, so nobody restores by a mistaken click
     if request.data.get("confirm") != filename:
         return Response({"detail": "Type the backup file name exactly to confirm the restore."}, status=400)
 
@@ -62,17 +60,15 @@ def backup_restore(request):
         log_action(request, "RESTORE_FAILED", f"{filename}: {e}")
         return Response({"detail": str(e)}, status=400)
 
-    # The restored database may be older than this admin's account. If the account is
-    # not in it, we still log the restore, with the username text but no user link.
     user = User.objects.filter(id=user_id).first()
     AuditLog.objects.create(
         user=user,
         username=username,
-        branch=None,  # only the Super Admin can restore, and Super Admin has no branch
+        branch=None,
         action="RESTORE_COMPLETED",
         details=f"Restored {filename}. Safety copy of previous data: {safety}",
         ip_address=get_client_ip(request),
     )
-    from .notify import on_audit  # STEP 21
+    from .notify import on_audit
     on_audit("RESTORE_COMPLETED", f"Restored {filename}", username, get_client_ip(request))
     return Response({"detail": "Restore completed. Please log in again.", "safety_backup": safety})

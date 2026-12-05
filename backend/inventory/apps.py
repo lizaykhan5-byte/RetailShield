@@ -3,8 +3,6 @@ import sqlite3
 from django.apps import AppConfig
 from django.db.backends.signals import connection_created
 
-# STEP 13: database triggers. Even if someone opens db.sqlite3 directly or writes
-# Python code, the DATABASE itself refuses to change or delete an audit log row.
 LOCK_AUDIT_LOG = [
     """CREATE TRIGGER IF NOT EXISTS auditlog_no_update BEFORE UPDATE ON inventory_auditlog
        BEGIN SELECT RAISE(ABORT, 'Audit logs are read-only'); END;""",
@@ -20,7 +18,7 @@ def lock_audit_log(sender, connection, **kwargs):
         try:
             connection.connection.execute(sql)
         except sqlite3.OperationalError:
-            pass  # the table does not exist yet (before the first migrate)
+            pass
 
 
 class InventoryConfig(AppConfig):

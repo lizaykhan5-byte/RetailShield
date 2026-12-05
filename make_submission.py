@@ -1,10 +1,3 @@
-"""Makes the submission zip:  GroupNo_ProjectName_F23.zip
-
-Run in the RetailShield folder:
-    python make_submission.py 7
-(7 = your group number). The zip has the code, the database and the reports, but NOT
-venv, node_modules or other big folders that can be rebuilt with pip/npm install.
-"""
 import sys
 import zipfile
 from pathlib import Path
@@ -18,7 +11,7 @@ if len(sys.argv) != 2 or not sys.argv[1].isdigit():
 
 root = Path(__file__).resolve().parent
 name = f"Group{sys.argv[1]}_{PROJECT}_F23.zip"
-target = root.parent / name  # saved NEXT TO the RetailShield folder, not inside it
+target = root.parent / name
 
 count = 0
 with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:

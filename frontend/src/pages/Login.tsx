@@ -51,21 +51,21 @@ export default function Login() {
         <div className="field">
           <label htmlFor="user">Username or email</label>
           <input id="user" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username"
-            placeholder="e.g. lahore_admin or name@company.com" required autoFocus />
+            placeholder="Enter your username or email" required autoFocus />
         </div>
         <div className="field">
           <div className="row-between">
             <label htmlFor="pw">Password</label>
             <Link to="/forgot-password" style={{ fontSize: 13 }}>Forgot password?</Link>
           </div>
-          <PasswordInput id="pw" value={password} onChange={setPassword} autoComplete="current-password" placeholder="Your password" />
+          <PasswordInput id="pw" value={password} onChange={setPassword} autoComplete="current-password" placeholder="Enter your password" />
         </div>
         <button type="submit" className="block" disabled={loading}>
           {loading ? <span className="spinner" /> : <Icon name="lock" size={16} />} {loading ? "Signing in..." : "Sign in"}
         </button>
       </form>
       <p className="sub" style={{ textAlign: "center" }}>New customer? <Link to="/register">Create an account</Link></p>
-      <Alert type="info">5 wrong passwords lock the account for 15 minutes. Every attempt is logged with your IP address.</Alert>
+      <Alert type="info">For your security, accounts are locked for 15 minutes after 5 failed attempts. All sign-in activity is monitored.</Alert>
     </AuthShell>
   );
 }

@@ -18,6 +18,16 @@ class BackupError(Exception):
     pass
 
 
+def is_sqlite():
+    """Backups copy the SQLite file. The cloud version uses PostgreSQL instead."""
+    return connections["default"].vendor == "sqlite"
+
+
+CLOUD_MESSAGE = ("The cloud version uses PostgreSQL on Neon, which keeps its own automatic backups "
+                 "(restore to any point in time from the Neon dashboard). Backup Now and Restore work "
+                 "on the local (laptop) version.")
+
+
 def backup_dir():
     folder = Path(settings.BACKUP_DIR)
     folder.mkdir(parents=True, exist_ok=True)
@@ -38,6 +48,8 @@ def sha256_of(path):
 
 def create_backup(kind="manual"):
     """Copy the live database into the backup folder and save its fingerprint."""
+    if not is_sqlite():
+        raise BackupError(CLOUD_MESSAGE)
     name = f"retailshield_{datetime.now():%Y%m%d_%H%M%S}_{kind}.sqlite3"
     target = backup_dir() / name
     if target.exists():
@@ -96,6 +108,8 @@ def daily_backup_exists_today():
 
 def restore_backup(filename):
     """Put a backup back as the live database. Returns the name of the safety backup."""
+    if not is_sqlite():
+        raise BackupError(CLOUD_MESSAGE)
     path = find_backup(filename)
     if not verify_backup(filename):
         raise BackupError("Checksum does not match. This backup was changed or damaged, so it was NOT restored.")

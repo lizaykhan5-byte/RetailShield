@@ -14,7 +14,7 @@ from rest_framework.response import Response
 from rest_framework.test import APIClient
 
 from .audit import SELF_CHECK, log_action
-from .backup import list_backups
+from .backup import CLOUD_MESSAGE, is_sqlite, list_backups
 from .models import AuditLog, Incident, Profile, SecurityTest
 from .permissions import is_super_admin
 from .validators import no_html
@@ -167,7 +167,10 @@ def security_self_check(request):
 
     # 6. Audit logs can't be changed, backups are recent and unchanged
     with connection.cursor() as cur:
-        cur.execute("SELECT name FROM sqlite_master WHERE type='trigger' AND tbl_name='inventory_auditlog'")
+        if connection.vendor == "postgresql":  # cloud version
+            cur.execute("SELECT tgname FROM pg_trigger WHERE tgrelid = 'inventory_auditlog'::regclass AND NOT tgisinternal")
+        else:
+            cur.execute("SELECT name FROM sqlite_master WHERE type='trigger' AND tbl_name='inventory_auditlog'")
         triggers = [t[0] for t in cur.fetchall()]
     blocked = False
     try:
@@ -179,7 +182,9 @@ def security_self_check(request):
     c.add("data", "Audit logs can't be edited", blocked and len(triggers) >= 2,
           f"Triggers: {', '.join(triggers) or 'none'}; test UPDATE was {'blocked' if blocked else 'ALLOWED'}")
     backups = list_backups()
-    if backups:
+    if not is_sqlite():  # cloud version: Neon makes the backups
+        c.add("data", "Database backups (cloud)", True, CLOUD_MESSAGE)
+    elif backups:
         newest = backups[0]
         age = datetime.now() - datetime.strptime(newest["created_at"], "%Y-%m-%d %H:%M:%S")
         c.add("data", "A backup was made in the last 24 hours", age < timedelta(hours=24),

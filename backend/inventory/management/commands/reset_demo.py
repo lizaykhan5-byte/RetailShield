@@ -27,7 +27,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.authtoken.models import Token
 
-from inventory.backup import create_backup
+from inventory.backup import create_backup, is_sqlite
 from inventory.models import (Incident, Notification,  # STEP 21
                               Address, AuditLog, Branch, CartItem, Category, Company, Customer, Order, OrderItem,
                               Payment, Product, Profile, PurchaseOrder, PurchaseOrderItem, Sale, StockMovement,
@@ -127,8 +127,12 @@ class Command(BaseCommand):
         if not options["yes"] and input("Type RESET to continue: ").strip() != "RESET":
             raise CommandError("Cancelled. Nothing was changed.")
 
-        backup = create_backup("manual")
-        self.stdout.write(f"1. Backup made: {backup['filename']}  (restore it on the Backups page to undo)")
+        if is_sqlite():
+            backup = create_backup("manual")
+            self.stdout.write(f"1. Backup made: {backup['filename']}  (restore it on the Backups page to undo)")
+        else:
+            self.stdout.write("1. Cloud database (PostgreSQL): no file backup, Neon keeps automatic backups")
+            backup = {"filename": "none (cloud database: Neon keeps automatic backups)"}
 
         rnd = random.Random(options["seed"])
         with transaction.atomic():

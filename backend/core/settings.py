@@ -160,3 +160,43 @@ FILE_UPLOAD_MAX_MEMORY_SIZE = 3 * 1024 * 1024
 # STEP 19: the brief says audit logs are for the Super Admin. Set True to let a
 # Branch Admin also read the logs of their own branch.
 BRANCH_ADMIN_CAN_VIEW_LOGS = False
+
+
+# ---------- CLOUD VERSION (Vercel + PostgreSQL) ----------
+# On the laptop nothing below changes anything: there is no DATABASE_URL, so SQLite is used.
+# On Vercel, the Neon PostgreSQL database gives us DATABASE_URL, and VERCEL=1 is set.
+import os  # noqa: E402
+from urllib.parse import parse_qsl, urlparse  # noqa: E402
+
+if os.environ.get("DATABASE_URL"):
+    _db = urlparse(os.environ["DATABASE_URL"])
+    _options = dict(parse_qsl(_db.query))
+    _options.setdefault("sslmode", "require")  # the connection to the database is encrypted
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": _db.path.lstrip("/"),
+            "USER": _db.username,
+            "PASSWORD": _db.password,
+            "HOST": _db.hostname,
+            "PORT": _db.port or 5432,
+            "OPTIONS": _options,
+            "CONN_MAX_AGE": 0,
+        }
+    }
+
+if os.environ.get("VERCEL"):
+    SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", SECRET_KEY)  # the real key is kept in Vercel, not in GitHub
+    DEBUG = False
+    # 127.0.0.1 is only used by the Security Center self-check (it tests the API from inside the server)
+    ALLOWED_HOSTS = [".vercel.app", "127.0.0.1"] + [h for h in os.environ.get("EXTRA_HOSTS", "").split(",") if h]
+    SESSION_COOKIE_SECURE = True   # cookies only over HTTPS
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = 60 * 60 * 24 * 30  # browsers must always use HTTPS for this site
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    _site = os.environ.get("VERCEL_PROJECT_PRODUCTION_URL") or os.environ.get("VERCEL_URL", "")
+    FRONTEND_URL = f"https://{_site}" if _site else FRONTEND_URL
+    # Vercel's disk is read-only except /tmp (and /tmp is wiped often)
+    MAILERS["default"]["OPTIONS"]["file_path"] = "/tmp/sent_emails"
+    BACKUP_DIR = Path("/tmp/backups")
+    MEDIA_ROOT = Path("/tmp/media")

@@ -10,18 +10,22 @@ from django.contrib.auth.models import User
 from django.core.management import call_command
 from django.core.management.base import BaseCommand
 
-from inventory.models import Branch, Profile
+from inventory.models import AuditLog, Profile
 
 
 class Command(BaseCommand):
     help = "Prepare the cloud database (demo data + Super Admin)"
 
     def handle(self, *args, **options):
-        if not Branch.objects.exists():
+        # One-time clean start (Vercel setting WIPE_ALL_DATA=yes): runs only if not done before
+        if os.environ.get("WIPE_ALL_DATA") == "yes" and not AuditLog.objects.filter(action="CLEAN_START").exists():
+            call_command("clean_start", "--yes")
+        # Demo data only on a brand-new database (no users at all yet)
+        elif not User.objects.exists():
             self.stdout.write("Empty database: loading demo data...")
             call_command("reset_demo", "--yes")
         else:
-            self.stdout.write("Database already has data: demo data not changed.")
+            self.stdout.write("Database already has data: nothing loaded.")
 
         username = os.environ.get("SUPERADMIN_USERNAME", "superadmin")
         password = os.environ.get("SUPERADMIN_PASSWORD")
